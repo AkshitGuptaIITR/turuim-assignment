@@ -12,11 +12,16 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 MAX_NOTE_LENGTH = 20_000
 MAX_NOTE_TITLE_LENGTH = 100
 PREVIEW_LENGTH = 200
+MAX_QUESTION_LENGTH = 1_000
 
 CHUNK_TOKENS = 500
 CHUNK_OVERLAP_TOKENS = 50
 # Kept low to stay within the free tier's per-minute limits.
 MAX_CONCURRENT_INGESTIONS = 2
+
+MAX_RETRIEVED_CHUNKS = 5
+# Temporary. The evaluation sets the real value (EVAL-2).
+MIN_SCORE = 0.6
 
 EMBEDDING_DIMENSIONS = 768
 EMBEDDING_BATCH_SIZE = 50

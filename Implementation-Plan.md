@@ -182,12 +182,12 @@ Covers ING-1, ING-7 to ING-9 and API-1 to API-3.
 
 Covers RAG-4 to RAG-9 and NFR-4.
 
-- [ ] Build retrieval: only `ready` items, top 5, above a temporary minimum score
-- [ ] Stop at startup with a clear message if saved chunks use a different embedding model from the current one
-- [ ] Write the prompt, which answers only from the numbered chunks and treats them as data
-- [ ] Check citations, remove invalid ones and renumber the rest
-- [ ] Build `POST /query`, and save answered and declined questions as messages, but not Gemini failures
-- [ ] Log one summary line per question: chunk IDs and scores, the outcome, removed citations and the time for each step
+- [x] Build retrieval: only `ready` items, top 5, above a temporary minimum score
+- [x] Stop at startup with a clear message if saved chunks use a different embedding model from the current one
+- [x] Write the prompt, which answers only from the numbered chunks and treats them as data
+- [x] Check citations, remove invalid ones and renumber the rest
+- [x] Build `POST /query`, and save answered and declined questions as messages, but not Gemini failures
+- [x] Log one summary line per question: chunk IDs and scores, the outcome, removed citations and the time for each step
 
 **Tests:** ranking and the minimum score; `processing` and `failed` items are never searched; no answer call is made when nothing passes; invalid citations are removed; an answer with none left becomes unanswered; Gemini failures return 502, 503 or 504 and aren't saved.
 

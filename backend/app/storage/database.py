@@ -1,8 +1,9 @@
-"""SQLite connections and table creation."""
+"""SQLite connections, table creation and the stored time format."""
 
 import sqlite3
 from collections.abc import Iterator
 from contextlib import contextmanager
+from datetime import datetime, timezone
 from pathlib import Path
 
 SCHEMA = """
@@ -30,7 +31,25 @@ CREATE TABLE IF NOT EXISTS chunks (
     embedding_model TEXT NOT NULL,
     UNIQUE (item_id, position)
 );
+
+CREATE TABLE IF NOT EXISTS messages (
+    id INTEGER PRIMARY KEY,
+    question TEXT NOT NULL,
+    answered INTEGER NOT NULL CHECK (answered IN (0, 1)),
+    answer TEXT NOT NULL,
+    sources TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
 """
+
+
+def utc_now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def format_time(time: datetime) -> str:
+    """The format in API.md. Every value has the same length, so they also sort as text."""
+    return time.isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
 class Database:

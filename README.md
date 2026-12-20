@@ -61,6 +61,15 @@ To run the backend tests, use `uv run pytest` in `backend/`.
 - Background work runs inside the server, so a restart loses it. On startup, unfinished items are marked as failed and can be retried.
 - Background log lines carry the ID of the request that started them, plus the item ID.
 
+**Phase 4**
+
+- A question can be declined at four points: nothing is saved, no chunk scores high enough, the model says the chunks don't answer it, or the answer has no valid citation. The log names which one it was.
+- Similarity scores aren't spread over 0 to 1. In a check with 12 notes, the right notes scored 0.72 to 0.80, but unrelated ones still scored about 0.52 to 0.64. The minimum score is 0.6 until the evaluation sets it.
+- Because those ranges are close, the minimum score only removes clear mismatches. The model makes the final decision to decline.
+- Chunks go into the prompt as JSON, so text inside a note can't pretend to be the end of a chunk or a new instruction block.
+- When a question is declined, the user sees our own fixed message, never the model's text, because that text has no source.
+- The search reads every embedding from SQLite for each question. Phase 9 measures how long that takes with 10,000 chunks.
+
 **For the production section**
 
 - There is no login, because the app is local and single-user. Before putting it online: add login through an existing identity provider, give every item, chunk and message an owner and filter every query by it, including the vector search, and add rate limits per user.

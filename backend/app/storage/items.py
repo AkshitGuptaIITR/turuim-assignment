@@ -2,13 +2,13 @@
 
 import sqlite3
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 
 import numpy as np
 
 from app.config import EMBEDDING_DIMENSIONS, PREVIEW_LENGTH
 from app.errors import DuplicateItem
-from app.storage.database import Database
+from app.storage.database import Database, format_time, utc_now
 
 ITEM_COLUMNS = f"""id, type, status, title, url, substr(content, 1, {PREVIEW_LENGTH}) AS preview,
     error_code, error_message, created_at, updated_at"""
@@ -60,7 +60,7 @@ class ItemStore:
                 "SELECT id, status FROM items WHERE content_key = ?", (content_key,)
             ).fetchone()
             if existing is None:
-                now = _format_time(datetime.now(timezone.utc))
+                now = format_time(utc_now())
                 row = connection.execute(
                     f"""INSERT INTO items (type, status, title, url, content, content_key, created_at, updated_at)
                     VALUES (?, 'processing', ?, ?, ?, ?, ?, ?) RETURNING {ITEM_COLUMNS}""",
@@ -105,6 +105,12 @@ class ItemStore:
                 message = "The server restarted before this was finished. Please try again."
                 _set_status(connection, row["id"], "failed", "interrupted", message)
 
+    def embedding_models(self) -> set[str]:
+        """Every model that saved chunks were embedded with."""
+        with self._database.connect() as connection:
+            rows = connection.execute("SELECT DISTINCT embedding_model FROM chunks").fetchall()
+        return {row["embedding_model"] for row in rows}
+
     def load_embeddings(self) -> tuple[list[int], np.ndarray]:
         """Returns the chunk IDs of every `ready` item, and a matrix with one row per chunk."""
         with self._database.connect() as connection:
@@ -129,11 +135,6 @@ class ItemStore:
         return [chunks[chunk_id] for chunk_id in chunk_ids]
 
 
-def _format_time(time: datetime) -> str:
-    """The format in API.md. Every value has the same length, so they also sort as text."""
-    return time.isoformat(timespec="milliseconds").replace("+00:00", "Z")
-
-
 def _set_status(
     connection: sqlite3.Connection,
     item_id: int,
@@ -145,7 +146,7 @@ def _set_status(
     The UI relies on that to pick the newest version of an item."""
     previous = connection.execute("SELECT updated_at FROM items WHERE id = ?", (item_id,)).fetchone()["updated_at"]
     earliest = datetime.fromisoformat(previous) + timedelta(milliseconds=1)
-    updated_at = _format_time(max(datetime.now(timezone.utc), earliest))
+    updated_at = format_time(max(utc_now(), earliest))
     row = connection.execute(
         f"""UPDATE items SET status = ?, error_code = ?, error_message = ?, updated_at = ?
         WHERE id = ? RETURNING {ITEM_COLUMNS}""",

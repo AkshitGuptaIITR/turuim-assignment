@@ -1,6 +1,7 @@
 """Uses Google's real response and error types, with no network calls."""
 
 import asyncio
+from collections.abc import Callable
 from types import SimpleNamespace
 
 from google.genai import types
@@ -19,6 +20,7 @@ class FakeModels:
     def __init__(self, outcomes: list) -> None:
         self.outcomes = outcomes
         self.calls: list[dict] = []
+        self.embed_text: Callable[[str], list[float]] = lambda text: [1.0] + [0.0] * 767
         self.client = SimpleNamespace(aio=SimpleNamespace(models=self))
 
     async def _next(self, **call):
@@ -31,7 +33,11 @@ class FakeModels:
         return outcome
 
     async def embed_content(self, **call):
-        return await self._next(**call) or embeddings(len(call["contents"]))
+        return await self._next(**call) or types.EmbedContentResponse(
+            embeddings=[
+                types.ContentEmbedding(values=self.embed_text(content.parts[0].text)) for content in call["contents"]
+            ]
+        )
 
     async def generate_content(self, **call):
         return await self._next(**call) or answer()
@@ -41,7 +47,7 @@ def embeddings(count: int, dimensions: int = 768) -> types.EmbedContentResponse:
     return types.EmbedContentResponse(embeddings=[types.ContentEmbedding(values=[0.5] * dimensions)] * count)
 
 
-def answer(finish_reason: str = "STOP", parsed: Answer | None = Answer(answer="42")) -> types.GenerateContentResponse:
+def answer(finish_reason: str = "STOP", parsed: BaseModel | None = Answer(answer="42")) -> types.GenerateContentResponse:
     response = types.GenerateContentResponse(
         candidates=[types.Candidate(finish_reason=finish_reason)],
         usage_metadata=types.GenerateContentResponseUsageMetadata(
