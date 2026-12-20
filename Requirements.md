@@ -136,7 +136,7 @@ Simplify or cut in this order, and never at the expense of a [Brief] requirement
 
 1. Follow-up questions (RAG-10): keep the history, but treat each question on its own
 2. Live updates (UI-8): replace SSE with polling
-3. Full text view (UI-11)
+3. Full text view (UI-11): keep `GET /items/{id}`, because retrying a failed note uses it
 
 ## 7. Decisions
 
@@ -148,6 +148,6 @@ Choices, reasoning and open questions are tracked in [Decisions.md](Decisions.md
 - [ ] A saved note and a saved URL can each be cited in an answer
 - [ ] An unanswerable question is declined
 - [ ] A bad URL shows a clear error in the UI and can be retried
-- [ ] While one item is processing, older items can be opened and asked about
+- [ ] While one item is processing, older items can be asked about, and opened unless the full text view was cut
 - [ ] Saved items and chat history are still there after a restart
 - [ ] Tests pass, and the evaluation results are in the README

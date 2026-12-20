@@ -15,7 +15,7 @@
 ## Conventions
 
 - Requests and responses are JSON, except `GET /events`.
-- Field names use `snake_case`. Times are UTC in ISO 8601 format. IDs are integers.
+- Field names use `snake_case`. Times are UTC in ISO 8601 format, always with milliseconds. IDs are integers.
 - Leading and trailing spaces are removed from text inputs before they are checked.
 - Every response has an `X-Request-ID` header. The same ID appears in error bodies and logs.
 
@@ -41,6 +41,8 @@ Every error has the same shape, including validation errors, which replace FastA
 | Status | Code | When |
 |---|---|---|
 | 404 | `item_not_found` | No item has this ID |
+| 404 | `not_found` | The address doesn't match any endpoint |
+| 405 | `method_not_allowed` | The endpoint exists, but doesn't support this method |
 | 409 | `duplicate_item` | The content is already `ready` or `processing` |
 | 422 | `invalid_input` | The body is missing, malformed or outside the limits |
 | 500 | `internal_error` | Unexpected failure. The message is generic, and the cause is only logged. |
@@ -63,8 +65,8 @@ Rate limiting returns 503 rather than 429, because the limit is between our serv
   "url": "https://example.com/sqlite",
   "preview": "SQLite is a small, fast database engine that...",
   "error": null,
-  "created_at": "2026-12-20T10:15:00Z",
-  "updated_at": "2026-12-20T10:15:04Z"
+  "created_at": "2026-12-20T10:15:00.120Z",
+  "updated_at": "2026-12-20T10:15:04.385Z"
 }
 ```
 
@@ -76,7 +78,7 @@ Rate limiting returns 503 rather than 429, because the limit is between our serv
 | `url` | `null` for notes |
 | `preview` | The first 200 characters of text. `null` until a page is fetched. |
 | `error` | `null` unless `status` is `failed`, then an object with `code` and `message` |
-| `updated_at` | Changes with every status change |
+| `updated_at` | Changes with every status change, and is always later than the previous value |
 
 ### Reasons an item can fail
 
@@ -86,7 +88,7 @@ Rate limiting returns 503 rather than 429, because the limit is between our serv
 | `fetch_timeout` | The page took too long to respond |
 | `fetch_failed` | The site couldn't be reached, or returned an error status |
 | `unsupported_content` | The address isn't an HTML or plain text page |
-| `content_too_large` | The page is over the size limit |
+| `content_too_large` | The page, or the text extracted from it, is over the size limit. Text is never cut to fit. |
 | `no_readable_text` | No usable text was found, for example because the page needs JavaScript |
 | `provider_error`, `provider_rate_limited`, `provider_timeout` | Creating the embeddings failed, for the same reasons as above |
 | `interrupted` | The server restarted during processing |
@@ -107,6 +109,8 @@ The `type` field decides which other field is required.
 ```
 
 **202:** Returns the item with `status: "processing"`. If the same content had `failed` before, the existing item is processed again and keeps its ID.
+
+**Retrying from the UI:** send the same request again. For a note, load its full text from `GET /items/{id}` first, because `GET /items` returns only a preview.
 
 **409 `duplicate_item`:** `details` identifies the existing item, for example `{ "item_id": 12 }`.
 
@@ -153,7 +157,7 @@ The `type` field decides which other field is required.
       "score": 0.82
     }
   ],
-  "created_at": "2026-12-20T10:20:00Z"
+  "created_at": "2026-12-20T10:20:00.640Z"
 }
 ```
 
@@ -163,7 +167,7 @@ The `type` field decides which other field is required.
 
 If the saved content doesn't contain the answer, or nothing is saved yet, the response is still a 200, with `answered: false`, an explanation in `answer` and an empty `sources` list.
 
-**422, 502, 503, 504:** See [Errors](#errors). Failed questions are not added to the chat history.
+**422, 502, 503, 504:** See [Errors](#errors). Questions that fail this way are not added to the chat history. Questions answered with `answered: false` are.
 
 ### `GET /messages`
 
@@ -206,5 +210,6 @@ Starting values, set in one configuration module.
 | Text extracted from a page | 200,000 characters |
 | Page fetch time | 10 seconds in total |
 | Redirects | 5 |
+| Time for one Gemini call | 15 seconds for a question, 30 seconds for saving an item |
 | Total time for a question, including retries | 45 seconds |
 | Total AI time for saving an item, including retries | 3 minutes |

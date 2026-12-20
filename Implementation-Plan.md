@@ -16,7 +16,7 @@ How we build what [Requirements.md](Requirements.md), [Decisions.md](Decisions.m
 | 5. Safe page fetching | Public pages are fetched, and unsafe addresses are blocked |
 | 6. Saving URLs | A web page can be saved and cited |
 | **Core frontend** | |
-| 7. Main screen | Save, list and ask in the browser |
+| 7. Main screen | Save, list, retry and ask in the browser |
 | 8. Live updates | Status changes appear without a refresh |
 | **Proof and extras** | |
 | 9. Evaluation | Chunk size and minimum score come from measurements |
@@ -25,7 +25,7 @@ How we build what [Requirements.md](Requirements.md), [Decisions.md](Decisions.m
 | **Finish** | |
 | 12. README and final check | Works from a fresh clone |
 
-**Safe point:** after phase 7, the brief's functional requirements all work. If time runs short after that, do phase 9 and then 12, and follow the cut order in `Requirements.md`.
+**Safe point:** after phase 7, the brief's functional requirements all work. If time runs short after that, do phase 9, the chat history part of phase 10 and then phase 12, and follow the cut order in `Requirements.md`.
 
 ## How each phase ends
 
@@ -36,7 +36,7 @@ Don't start the next phase until all of these are done:
 3. The changes are reviewed for bugs, unclear names and unneeded code.
 4. Documents are updated if anything turned out differently, and rough notes for the README are written while the reasons are fresh.
 5. You can explain how the new code works and why, since you will be asked in the interview.
-6. The phase is committed, once you approve it.
+6. The phase is committed to `main`, once you approve it.
 
 **Longer reviews:** after phases 4, 8 and 9, use the app properly and decide whether anything should change before continuing.
 
@@ -49,7 +49,7 @@ Don't start the next phase until all of these are done:
 | Frontend | react, typescript, vite, tailwindcss |
 | Frontend tests | vitest |
 
-Anything else needs your approval first.
+Standard companion packages, such as the Vite plugins for React and Tailwind and the React type definitions, are included. Anything else needs your approval first.
 
 ## Folder structure
 
@@ -122,13 +122,13 @@ Covers NFR-1, NFR-5 and API-4.
 - [ ] Add the single error format, replacing FastAPI's default for validation errors
 - [ ] Have the Vite dev server pass API requests to the backend, so no CORS setup is needed
 
-**Tests:** invalid input, an unknown route and an unexpected failure all use the same error format.
+**Tests:** invalid input, an unknown route, a wrong method and an unexpected failure all use the same error format.
 
 **Check:** both apps start, the frontend can reach the backend, and a log line has the same request ID as its response.
 
 ## Phase 1: Gemini
 
-Covers RAG-2, NFR-7 and NFR-8. **Needs from you:** a Gemini API key in `.env`.
+Covers RAG-2, NFR-7 and NFR-8. **Needs from you:** a Gemini API key in `.env`, named `GEMINI_API_KEY`.
 
 - [ ] First, confirm with a throwaway script that:
   - both models are available on your key's free tier
@@ -169,9 +169,9 @@ Covers ING-1, ING-7 to ING-9 and API-1 to API-3.
 - [ ] Record a readable reason for every failure, and log one summary line per item
 - [ ] Reject duplicates, and process `failed` items again
 - [ ] Mark leftover `processing` items as `failed` on startup
-- [ ] Build `GET /items`
+- [ ] Build `GET /items`, and `GET /items/{id}`, which retrying a failed note needs
 
-**Tests:** empty and oversized notes are rejected; duplicates return 409; a failed item can be retried and keeps its ID; a Gemini failure marks the item as `failed`; restart recovery works.
+**Tests:** empty and oversized notes are rejected; duplicates return 409; a failed item can be retried and keeps its ID; every status change gets a later `updated_at`; an unknown item returns 404; a Gemini failure marks the item as `failed`; restart recovery works.
 
 **Check:** save a note and watch it become `ready`. Stop the server during processing, restart it, and see the item marked as `failed`.
 
@@ -183,7 +183,7 @@ Covers RAG-4 to RAG-9 and NFR-4.
 - [ ] Stop at startup with a clear message if saved chunks use a different embedding model from the current one
 - [ ] Write the prompt, which answers only from the numbered chunks and treats them as data
 - [ ] Check citations, remove invalid ones and renumber the rest
-- [ ] Build `POST /query`, and save successful answers as messages
+- [ ] Build `POST /query`, and save answered and declined questions as messages, but not Gemini failures
 - [ ] Log one summary line per question: chunk IDs and scores, the outcome, removed citations and the time for each step
 
 **Tests:** ranking and the minimum score; `processing` and `failed` items are never searched; no answer call is made when nothing passes; invalid citations are removed; an answer with none left becomes unanswered; Gemini failures return 502, 503 or 504 and aren't saved.
@@ -217,29 +217,29 @@ Covers ING-5 and ING-6. This is the main security risk, so it gets its own phase
 Covers ING-2, ING-4 and ING-10.
 
 - [ ] Extract the title and main text with `trafilatura`, keeping paragraph breaks
-- [ ] Reject pages with almost no text
+- [ ] Reject pages with almost no text, or with more than the limit
 - [ ] Store the original HTML and the extracted text
 - [ ] Connect URLs to the background processing built in phase 3
 - [ ] Run extraction outside the event loop, so a large page doesn't delay other requests
 
-**Tests:** menus and footers are removed from a saved sample page; an empty page fails with `no_readable_text`; the same URL written differently counts as a duplicate; the original HTML is never returned.
+**Tests:** menus and footers are removed from a saved sample page; an empty page fails with `no_readable_text`; too much text fails with `content_too_large`; the same URL written differently counts as a duplicate; the original HTML is never returned.
 
 **Check:** save five real pages, including a blog post, a documentation page and one that needs JavaScript. Read the extracted text of each, then ask a question about each one that succeeds.
 
 ## Phase 7: Main screen
 
-Covers UI-1 to UI-7.
+Covers UI-1 to UI-7, and the retry button from UI-8.
 
 - [ ] Write the API module and response types
 - [ ] Build the note and URL form, with errors shown next to the input
-- [ ] Build the item list, with status and failure reason
+- [ ] Build the item list, with status, failure reason and a retry button
 - [ ] Build the question box, answer and source snippets
 - [ ] Add loading, error and empty states everywhere they apply
 - [ ] Keep the user's text in the form or question box when a request fails
 
 Status changes need a page refresh until phase 8.
 
-**Check:** go through every state by hand: nothing saved, saving, failed, asking, answered, declined, rate limited, wrong API key and backend stopped. Repeat with only the keyboard and on a narrow window.
+**Check:** go through every state by hand: nothing saved, saving, failed, retried, asking, answered, declined, rate limited, wrong API key and backend stopped. Repeat with only the keyboard and on a narrow window.
 
 ## Phase 8: Live updates
 
@@ -248,7 +248,7 @@ Covers UI-8 and UI-9.
 - [ ] Build the broadcaster and `GET /events`
 - [ ] Connect the live updates hook, and reload the list whenever the connection opens
 - [ ] Keep the item with the later `updated_at` when two versions disagree
-- [ ] Add the retry button, and the note about items still processing
+- [ ] Add the note about items still processing
 - [ ] Set a shutdown time limit on the server, so open connections don't stop it from closing
 
 **Tests:** every open connection gets updates, and closed ones are forgotten; an older response never overwrites a newer update.
@@ -271,17 +271,17 @@ Covers EVAL-1 to EVAL-3.
 
 **Limits to state in the README:** 15 questions is a small set, and the minimum score is tuned on the same questions it's tested on.
 
-**Longer review:** decide whether there is time for phases 10 and 11.
+**Longer review:** decide whether there is time for the full text view and phase 11. Chat history is needed either way.
 
 ## Phase 10: Chat history and full text
 
-Covers UI-10 and UI-11.
+Covers UI-10 and UI-11. Build chat history first.
 
 - [ ] Build `GET /messages` and `DELETE /messages`, and show the saved chat when the app opens
 - [ ] Ask for confirmation before clearing the chat
-- [ ] Build `GET /items/{id}` and a view for the full text, which also opens from a citation
+- [ ] Build a view for the full text, using `GET /items/{id}` from phase 3, which also opens from a citation
 
-**Tests:** messages keep their order and sources; clearing the chat keeps saved items; an unknown item returns 404.
+**Tests:** messages keep their order and sources; clearing the chat keeps saved items.
 
 **Check:** ask two questions, restart the backend, refresh, and see both answers with their sources. Open a cited item and find the snippet in its text.
 

@@ -231,7 +231,7 @@ The rule covers both URLs and identical notes, so retrying works the same way fo
 - **Allow duplicates:** copies of the same text would fill the top 5 results and push out other sources.
 - **Replace the old version:** useful for pages that change, but old citations would point to text that no longer exists.
 
-**Why:** It protects retrieval quality, and the UI's retry button needs no extra endpoint.
+**Why:** It protects retrieval quality, and the UI's retry button needs no endpoint of its own. It sends the same content to `POST /ingest`, loading a note's full text from `GET /items/{id}` (D15) first.
 
 **Tradeoff:** A page that has changed since it was saved can't be refreshed.
 
@@ -367,7 +367,7 @@ The original HTML stays on the server and is never returned by the API. For a no
 2. **On the response:** accept only HTML or plain text, within the size and time limits in [API.md](API.md) (ING-5).
 3. **Extraction:** `trafilatura` finds the main content in HTML pages (ING-4). Plain text skips this step.
 4. **Cleanup:** remove extra spaces and repeated blocks, but keep paragraph breaks, because chunking splits on them first (D4).
-5. **Final check:** if almost no text is left, the item fails with `no_readable_text`.
+5. **Final check:** if almost no text is left, the item fails with `no_readable_text`. If there is more than the limit, it fails with `content_too_large`, because cutting the text would make answers incomplete without the user knowing.
 
 **Alternatives considered**
 
@@ -405,10 +405,11 @@ The original HTML stays on the server and is never returned by the API. For a no
 | | Question | Saving an item |
 |---|---|---|
 | Retries after the first attempt | 2 | 4 |
+| Time limit for each attempt | 15 seconds | 30 seconds |
 | Total time allowed | 45 seconds | 3 minutes |
 | Why | Someone is waiting | It runs in the background, so it can be more patient |
 
-Waits get longer after each attempt and include a small random delay, so that several items don't all retry together. If the suggested wait doesn't fit in the time left, we stop straight away.
+Waits get longer after each attempt and include a small random delay, so that several items don't all retry together. If the suggested wait doesn't fit in the time left, we stop straight away. The limit for each attempt stops one stuck call from using all the time, and will be adjusted after phase 1 shows how long real calls take.
 
 **What keeps working when Gemini doesn't:** the saved items, their full text and the chat history, because none of them need Gemini. The user's question stays in the input box, and failed items keep their reason and a retry button.
 
