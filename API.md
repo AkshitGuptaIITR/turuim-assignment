@@ -74,7 +74,7 @@ Rate limiting returns 503 rather than 429, because the limit is between our serv
 |---|---|
 | `type` | `note` or `url` |
 | `status` | `processing`, `ready` or `failed` |
-| `title` | The first line of a note, or the page title. `null` until a page is fetched, or if it has no title. |
+| `title` | The first line of a note, shortened to 100 characters, or the page title. `null` until a page is fetched, or if it has no title. |
 | `url` | `null` for notes |
 | `preview` | The first 200 characters of text. `null` until a page is fetched. |
 | `error` | `null` unless `status` is `failed`, then an object with `code` and `message` |

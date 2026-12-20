@@ -31,24 +31,20 @@ def count_chunks(database: Database) -> int:
 
 
 def test_new_item_is_processing_and_survives_reopening(store: ItemStore, tmp_path: Path):
-    item = store.create("note", "key", title="A title", content="Some text")
-    assert (item.status, item.title, item.content) == ("processing", "A title", "Some text")
+    item = store.create_or_retry("note", "key", title="A title", content="Some text")
+    assert (item.status, item.title, item.preview) == ("processing", "A title", "Some text")
     assert item.created_at == item.updated_at
-    assert ItemStore(Database(tmp_path / "test.db")).get(item.id) == item
+    reopened = ItemStore(Database(tmp_path / "test.db"))
+    assert reopened.list_all() == [item]
+    assert reopened.get(item.id).content == "Some text"
 
 
 def test_unknown_item(store: ItemStore):
     assert store.get(99) is None
 
 
-def test_same_content_key_is_refused(store: ItemStore):
-    store.create("note", "key")
-    with pytest.raises(sqlite3.IntegrityError):
-        store.create("note", "key")
-
-
 def test_embeddings_and_text_are_unchanged_after_loading(store: ItemStore):
-    item = store.create("url", "key", title="A title", url="https://example.com")
+    item = store.create_or_retry("url", "key", title="A title", url="https://example.com")
     embeddings = vectors(3)
     assert store.mark_ready(item.id, ["one", "two", "three"], embeddings, MODEL).status == "ready"
 
@@ -73,22 +69,22 @@ def test_nothing_saved_gives_an_empty_matrix(store: ItemStore):
 
 
 def test_failure_midway_leaves_no_chunks(store: ItemStore, database: Database):
-    item = store.create("note", "key")
+    item = store.create_or_retry("note", "key")
     with pytest.raises(sqlite3.IntegrityError):
         store.mark_ready(item.id, ["saved first", None], vectors(2), MODEL)
     assert count_chunks(database) == 0
-    assert store.get(item.id) == item
+    assert store.list_all() == [item]
 
 
 def test_chunks_without_an_embedding_are_refused(store: ItemStore, database: Database):
-    item = store.create("note", "key")
+    item = store.create_or_retry("note", "key")
     with pytest.raises(ValueError):
         store.mark_ready(item.id, ["one", "two"], vectors(1), MODEL)
     assert count_chunks(database) == 0
 
 
 def test_only_ready_items_are_searchable(store: ItemStore, database: Database):
-    item = store.create("note", "key")
+    item = store.create_or_retry("note", "key")
     store.mark_ready(item.id, ["text"], vectors(1), MODEL)
     for status in ("processing", "failed"):
         with database.transaction() as connection:
@@ -97,8 +93,10 @@ def test_only_ready_items_are_searchable(store: ItemStore, database: Database):
 
 
 def test_updated_at_is_always_later(store: ItemStore, database: Database):
-    item = store.create("note", "key")
+    item = store.create_or_retry("note", "key")
     future = "2999-01-01T00:00:00.999Z"
     with database.transaction() as connection:
         connection.execute("UPDATE items SET updated_at = ?", (future,))
-    assert store.mark_ready(item.id, [], [], MODEL).updated_at == "2999-01-01T00:00:01.000Z"
+    assert store.mark_failed(item.id, "code", "message").updated_at == "2999-01-01T00:00:01.000Z"
+    assert store.create_or_retry("note", "key").updated_at == "2999-01-01T00:00:01.001Z"
+    assert store.mark_ready(item.id, [], [], MODEL).updated_at == "2999-01-01T00:00:01.002Z"

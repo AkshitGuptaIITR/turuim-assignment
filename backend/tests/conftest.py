@@ -1,5 +1,6 @@
 import io
 import logging
+from pathlib import Path
 
 import pytest
 from fastapi import FastAPI
@@ -7,11 +8,22 @@ from fastapi import FastAPI
 from app.config import Settings
 from app.logging_setup import JsonFormatter
 from app.main import create_app
+from fakes import FakeModels
 
 
 @pytest.fixture
-def app() -> FastAPI:
-    return create_app(Settings(_env_file=None, gemini_api_key="test-key"))
+def settings(tmp_path: Path) -> Settings:
+    return Settings(_env_file=None, gemini_api_key="test-key", database_path=tmp_path / "test.db")
+
+
+@pytest.fixture
+def fake_gemini() -> FakeModels:
+    return FakeModels([])
+
+
+@pytest.fixture
+def app(settings: Settings, fake_gemini: FakeModels) -> FastAPI:
+    return create_app(settings, fake_gemini.client)
 
 
 @pytest.fixture

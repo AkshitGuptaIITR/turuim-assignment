@@ -53,6 +53,14 @@ To run the backend tests, use `uv run pytest` in `backend/`.
 - Chunks and the `ready` status are saved in one transaction. A test fails the save halfway through and checks that nothing is left behind.
 - Each database use opens its own connection, because SQLite connections can't be shared between threads.
 
+**Phase 3**
+
+- Saving returns in a few milliseconds, because embedding happens after the response.
+- Two items are processed at a time. The others wait their turn, and their time limit starts only when their turn comes.
+- The duplicate check and the save are one transaction, and the database also enforces unique content, so saving the same note twice at once can't create two items.
+- Background work runs inside the server, so a restart loses it. On startup, unfinished items are marked as failed and can be retried.
+- Background log lines carry the ID of the request that started them, plus the item ID.
+
 **For the production section**
 
 - There is no login, because the app is local and single-user. Before putting it online: add login through an existing identity provider, give every item, chunk and message an owner and filter every query by it, including the vector search, and add rate limits per user.

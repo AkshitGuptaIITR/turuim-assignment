@@ -9,6 +9,15 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
+MAX_NOTE_LENGTH = 20_000
+MAX_NOTE_TITLE_LENGTH = 100
+PREVIEW_LENGTH = 200
+
+CHUNK_TOKENS = 500
+CHUNK_OVERLAP_TOKENS = 50
+# Kept low to stay within the free tier's per-minute limits.
+MAX_CONCURRENT_INGESTIONS = 2
+
 EMBEDDING_DIMENSIONS = 768
 EMBEDDING_BATCH_SIZE = 50
 
@@ -32,6 +41,7 @@ class Settings(BaseSettings):
     gemini_api_key: SecretStr = Field(min_length=1)
     embedding_model: str = Field("gemini-embedding-2", min_length=1)
     answer_model: str = Field("gemini-3.5-flash-lite", min_length=1)
+    database_path: Path = PROJECT_ROOT / "knowledge_inbox.db"
 
 
 def load_settings() -> Settings:

@@ -10,6 +10,9 @@ from starlette.exceptions import HTTPException
 from app.logging_setup import request_id_var
 
 
+INTERNAL_ERROR_MESSAGE = "Something went wrong on our side. Please try again."
+
+
 class AppError(Exception):
     """A failure we expect. Its message is safe to show to the user."""
 
@@ -21,6 +24,22 @@ class AppError(Exception):
         self.message = message
         self.details = details
         self.headers = headers
+
+
+class ItemNotFound(AppError):
+    status = 404
+    code = "item_not_found"
+
+    def __init__(self) -> None:
+        super().__init__("This item doesn't exist.")
+
+
+class DuplicateItem(AppError):
+    status = 409
+    code = "duplicate_item"
+
+    def __init__(self, item_id: int) -> None:
+        super().__init__("You've already saved this.", {"item_id": item_id})
 
 
 class ProviderError(AppError):
@@ -55,7 +74,7 @@ def error_response(
 
 
 def internal_error_response() -> JSONResponse:
-    return error_response(500, "internal_error", "Something went wrong on our side. Please try again.")
+    return error_response(500, "internal_error", INTERNAL_ERROR_MESSAGE)
 
 
 async def handle_app_error(request: Request, error: AppError) -> JSONResponse:
@@ -70,7 +89,11 @@ async def handle_validation_error(request: Request, error: RequestValidationErro
     field = problem["loc"][-1]
     if field == "body":
         return error_response(422, "invalid_input", "The request body is missing or isn't a JSON object.")
-    return error_response(422, "invalid_input", f"Check '{field}': {problem['msg']}.", {"field": field})
+    if problem["type"] == "value_error":  # Raised by our own checks in schemas.py.
+        message = str(problem["ctx"]["error"])
+    else:
+        message = f"Check '{field}': {problem['msg']}."
+    return error_response(422, "invalid_input", message, {"field": field})
 
 
 async def handle_http_exception(request: Request, error: HTTPException) -> JSONResponse:

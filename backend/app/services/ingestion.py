@@ -1,0 +1,73 @@
+"""Saves new content, and processes it in the background until it's `ready` or `failed` (D6)."""
+
+import asyncio
+import hashlib
+import logging
+
+from app.config import (
+    CHUNK_OVERLAP_TOKENS,
+    CHUNK_TOKENS,
+    INGESTION_LIMITS,
+    MAX_CONCURRENT_INGESTIONS,
+    MAX_NOTE_TITLE_LENGTH,
+)
+from app.errors import INTERNAL_ERROR_MESSAGE, AppError
+from app.gemini import Gemini, TimeBudget
+from app.logging_setup import item_id_var, record_duration
+from app.rag.chunking import split_text
+from app.storage.items import Item, ItemStore
+
+logger = logging.getLogger(__name__)
+
+
+class IngestionService:
+    def __init__(self, items: ItemStore, gemini: Gemini) -> None:
+        self._items = items
+        self._gemini = gemini
+        self._slots = asyncio.Semaphore(MAX_CONCURRENT_INGESTIONS)
+
+    def save_note(self, content: str) -> Item:
+        """Saves a note as `processing`. The caller must then run process()."""
+        content_key = "note:" + hashlib.sha256(content.encode()).hexdigest()
+        return self._items.create_or_retry("note", content_key, title=_note_title(content), content=content)
+
+    async def process(self, item_id: int) -> None:
+        """Never raises for a failed item. The failure is saved with the item instead."""
+        item_id_var.set(item_id)
+        async with self._slots:
+            timings: dict[str, int] = {}
+            chunks: list[str] = []
+            failure: tuple[str, str] | None = None
+            try:
+                item = await asyncio.to_thread(self._items.get, item_id)
+                chunks = split_text(item.content, CHUNK_TOKENS, CHUNK_OVERLAP_TOKENS)
+                with record_duration(timings, "embedding_ms"):
+                    embeddings = await self._gemini.embed_documents(chunks, item.title, TimeBudget(INGESTION_LIMITS))
+                with record_duration(timings, "saving_ms"):
+                    await asyncio.to_thread(
+                        self._items.mark_ready, item_id, chunks, embeddings, self._gemini.embedding_model
+                    )
+            except AppError as error:
+                failure = (error.code, error.message)
+            except Exception:
+                logger.exception("unexpected_error")
+                failure = ("internal_error", INTERNAL_ERROR_MESSAGE)
+
+            if failure:
+                await asyncio.to_thread(self._items.mark_failed, item_id, *failure)
+            logger.info(
+                "item_processed",
+                extra={
+                    "status": "failed" if failure else "ready",
+                    "failure_code": failure[0] if failure else None,
+                    "chunks": len(chunks),
+                    **timings,
+                },
+            )
+
+
+def _note_title(content: str) -> str:
+    first_line = content.splitlines()[0].strip()
+    if len(first_line) <= MAX_NOTE_TITLE_LENGTH:
+        return first_line
+    return first_line[: MAX_NOTE_TITLE_LENGTH - 1].rstrip() + "…"

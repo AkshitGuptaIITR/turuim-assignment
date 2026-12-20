@@ -73,7 +73,7 @@ class Gemini:
     def __init__(self, settings: Settings, client: genai.Client | None = None) -> None:
         # The library doesn't retry unless asked to, so the only retries are the ones in _call.
         self._client = client or genai.Client(api_key=settings.gemini_api_key.get_secret_value())
-        self._embedding_model = settings.embedding_model
+        self.embedding_model = settings.embedding_model
         self._answer_model = settings.answer_model
 
     async def embed_question(self, question: str, budget: TimeBudget) -> list[float]:
@@ -124,10 +124,10 @@ class Gemini:
 
         return await self._call(
             operation,
-            self._embedding_model,
+            self.embedding_model,
             budget,
             lambda: self._client.aio.models.embed_content(
-                model=self._embedding_model, contents=contents, config=config
+                model=self.embedding_model, contents=contents, config=config
             ),
             read,
         )
@@ -215,7 +215,7 @@ class Gemini:
             message = "The AI service rejected the API key. Check GEMINI_API_KEY in the .env file."
             return Failure("invalid_key", ProviderError(message))
         if error.code == 404:
-            setting = "EMBEDDING_MODEL" if model == self._embedding_model else "ANSWER_MODEL"
+            setting = "EMBEDDING_MODEL" if model == self.embedding_model else "ANSWER_MODEL"
             message = f"The AI service doesn't have the model '{model}'. Check {setting} in the .env file."
             return Failure("unknown_model", ProviderError(message))
         if error.code in (408, 504):

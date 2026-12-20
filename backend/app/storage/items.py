@@ -6,11 +6,12 @@ from datetime import datetime, timedelta, timezone
 
 import numpy as np
 
-from app.config import EMBEDDING_DIMENSIONS
+from app.config import EMBEDDING_DIMENSIONS, PREVIEW_LENGTH
+from app.errors import DuplicateItem
 from app.storage.database import Database
 
-# original_html is left out, because it can be large and is never shown (D16).
-ITEM_COLUMNS = "id, type, status, title, url, content, error_code, error_message, created_at, updated_at"
+ITEM_COLUMNS = f"""id, type, status, title, url, substr(content, 1, {PREVIEW_LENGTH}) AS preview,
+    error_code, error_message, created_at, updated_at"""
 
 
 @dataclass(frozen=True)
@@ -20,11 +21,18 @@ class Item:
     status: str
     title: str | None
     url: str | None
-    content: str | None
+    preview: str | None
     error_code: str | None
     error_message: str | None
     created_at: str
     updated_at: str
+
+
+@dataclass(frozen=True)
+class ItemDetail(Item):
+    """An item with its full text. Kept separate so that listing items doesn't load it all."""
+
+    content: str | None
 
 
 @dataclass(frozen=True)
@@ -43,23 +51,36 @@ class ItemStore:
     def __init__(self, database: Database) -> None:
         self._database = database
 
-    def create(
+    def create_or_retry(
         self, type: str, content_key: str, title: str | None = None, url: str | None = None, content: str | None = None
     ) -> Item:
-        """Saves a new item as `processing`."""
-        now = _format_time(datetime.now(timezone.utc))
+        """Saves a new item as `processing`, or sets a `failed` one with the same content back to it (D9)."""
         with self._database.transaction() as connection:
-            row = connection.execute(
-                f"""INSERT INTO items (type, status, title, url, content, content_key, created_at, updated_at)
-                VALUES (?, 'processing', ?, ?, ?, ?, ?, ?) RETURNING {ITEM_COLUMNS}""",
-                (type, title, url, content, content_key, now, now),
+            existing = connection.execute(
+                "SELECT id, status FROM items WHERE content_key = ?", (content_key,)
             ).fetchone()
-        return Item(**row)
+            if existing is None:
+                now = _format_time(datetime.now(timezone.utc))
+                row = connection.execute(
+                    f"""INSERT INTO items (type, status, title, url, content, content_key, created_at, updated_at)
+                    VALUES (?, 'processing', ?, ?, ?, ?, ?, ?) RETURNING {ITEM_COLUMNS}""",
+                    (type, title, url, content, content_key, now, now),
+                ).fetchone()
+                return Item(**row)
+            if existing["status"] != "failed":
+                raise DuplicateItem(existing["id"])
+            return _set_status(connection, existing["id"], "processing")
 
-    def get(self, item_id: int) -> Item | None:
+    def get(self, item_id: int) -> ItemDetail | None:
         with self._database.connect() as connection:
-            row = connection.execute(f"SELECT {ITEM_COLUMNS} FROM items WHERE id = ?", (item_id,)).fetchone()
-        return Item(**row) if row else None
+            row = connection.execute(f"SELECT {ITEM_COLUMNS}, content FROM items WHERE id = ?", (item_id,)).fetchone()
+        return ItemDetail(**row) if row else None
+
+    def list_all(self) -> list[Item]:
+        """Newest first."""
+        with self._database.connect() as connection:
+            rows = connection.execute(f"SELECT {ITEM_COLUMNS} FROM items ORDER BY id DESC").fetchall()
+        return [Item(**row) for row in rows]
 
     def mark_ready(self, item_id: int, chunks: list[str], embeddings: list[list[float]], embedding_model: str) -> Item:
         """Saves the chunks and the `ready` status together, so a failure leaves nothing searchable."""
@@ -71,11 +92,18 @@ class ItemStore:
                     for position, (text, embedding) in enumerate(zip(chunks, embeddings, strict=True))
                 ],
             )
-            row = connection.execute(
-                f"UPDATE items SET status = 'ready', updated_at = ? WHERE id = ? RETURNING {ITEM_COLUMNS}",
-                (_next_updated_at(connection, item_id), item_id),
-            ).fetchone()
-        return Item(**row)
+            return _set_status(connection, item_id, "ready")
+
+    def mark_failed(self, item_id: int, error_code: str, error_message: str) -> Item:
+        with self._database.transaction() as connection:
+            return _set_status(connection, item_id, "failed", error_code, error_message)
+
+    def fail_interrupted(self) -> None:
+        """Marks every item still `processing` as `failed`. Only safe while nothing is being processed."""
+        with self._database.transaction() as connection:
+            for row in connection.execute("SELECT id FROM items WHERE status = 'processing'").fetchall():
+                message = "The server restarted before this was finished. Please try again."
+                _set_status(connection, row["id"], "failed", "interrupted", message)
 
     def load_embeddings(self) -> tuple[list[int], np.ndarray]:
         """Returns the chunk IDs of every `ready` item, and a matrix with one row per chunk."""
@@ -106,8 +134,21 @@ def _format_time(time: datetime) -> str:
     return time.isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
-def _next_updated_at(connection: sqlite3.Connection, item_id: int) -> str:
-    """Always later than the previous value, because the UI uses it to pick the newest version of an item."""
+def _set_status(
+    connection: sqlite3.Connection,
+    item_id: int,
+    status: str,
+    error_code: str | None = None,
+    error_message: str | None = None,
+) -> Item:
+    """Every status change goes through here, so `updated_at` is always later than the previous value.
+    The UI relies on that to pick the newest version of an item."""
     previous = connection.execute("SELECT updated_at FROM items WHERE id = ?", (item_id,)).fetchone()["updated_at"]
     earliest = datetime.fromisoformat(previous) + timedelta(milliseconds=1)
-    return _format_time(max(datetime.now(timezone.utc), earliest))
+    updated_at = _format_time(max(datetime.now(timezone.utc), earliest))
+    row = connection.execute(
+        f"""UPDATE items SET status = ?, error_code = ?, error_message = ?, updated_at = ?
+        WHERE id = ? RETURNING {ITEM_COLUMNS}""",
+        (status, error_code, error_message, updated_at, item_id),
+    ).fetchone()
+    return Item(**row)

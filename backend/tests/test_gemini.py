@@ -1,86 +1,19 @@
-"""Uses Google's real library with fake responses in place of the network calls."""
-
 import asyncio
 import io
 import json
-from types import SimpleNamespace
 
 import httpx2
 import pytest
-from google.genai import types
-from google.genai.errors import ClientError, ServerError
-from pydantic import BaseModel
+from google.genai.errors import ClientError
 
 from app import gemini as gemini_module
 from app.config import EMBEDDING_BATCH_SIZE, CallLimits, Settings
 from app.errors import AppError, ProviderError, ProviderRateLimited, ProviderTimeout
 from app.gemini import Gemini, TimeBudget
+from fakes import PER_DAY, PER_MINUTE, Answer, FakeModels, answer, api_error, blocked_prompt, embeddings, rate_limit
 
 KEY = "secret-test-key"
 SECRET_TEXT = "the secret launch date is in March"
-
-
-class Answer(BaseModel):
-    answer: str
-
-
-class FakeModels:
-    """Plays back one outcome per call: an exception to raise, or a response to return."""
-
-    def __init__(self, outcomes: list) -> None:
-        self.outcomes = outcomes
-        self.calls: list[dict] = []
-
-    async def _next(self, **call):
-        self.calls.append(call)
-        outcome = self.outcomes.pop(0) if self.outcomes else None
-        if outcome == "hang":
-            await asyncio.Event().wait()
-        if isinstance(outcome, Exception):
-            raise outcome
-        return outcome
-
-    async def embed_content(self, **call):
-        return await self._next(**call) or embeddings(len(call["contents"]))
-
-    async def generate_content(self, **call):
-        return await self._next(**call) or answer()
-
-
-def embeddings(count: int, dimensions: int = 768) -> types.EmbedContentResponse:
-    return types.EmbedContentResponse(embeddings=[types.ContentEmbedding(values=[0.5] * dimensions)] * count)
-
-
-def answer(finish_reason: str = "STOP", parsed: Answer | None = Answer(answer="42")) -> types.GenerateContentResponse:
-    response = types.GenerateContentResponse(
-        candidates=[types.Candidate(finish_reason=finish_reason)],
-        usage_metadata=types.GenerateContentResponseUsageMetadata(
-            prompt_token_count=52, candidates_token_count=24, thoughts_token_count=158
-        ),
-    )
-    response.parsed = parsed
-    return response
-
-
-def blocked_prompt() -> types.GenerateContentResponse:
-    feedback = types.GenerateContentResponsePromptFeedback(block_reason="SAFETY")
-    return types.GenerateContentResponse(prompt_feedback=feedback)
-
-
-def api_error(code: int, *details: dict) -> ClientError | ServerError:
-    kind = ServerError if code >= 500 else ClientError
-    return kind(code, {"error": {"code": code, "message": "from Google", "status": "X", "details": list(details)}})
-
-
-def rate_limit(quota_id: str, retry_delay: str | None = None) -> ClientError:
-    details = [{"@type": "type.googleapis.com/google.rpc.QuotaFailure", "violations": [{"quotaId": quota_id}]}]
-    if retry_delay:
-        details.append({"@type": "type.googleapis.com/google.rpc.RetryInfo", "retryDelay": retry_delay})
-    return api_error(429, *details)
-
-
-PER_MINUTE = "GenerateRequestsPerMinutePerProjectPerModel-FreeTier"
-PER_DAY = "GenerateRequestsPerDayPerProjectPerModel-FreeTier"
 
 
 @pytest.fixture
@@ -98,8 +31,7 @@ def waits(monkeypatch: pytest.MonkeyPatch) -> list[float]:
 
 def make(outcomes: list) -> tuple[Gemini, FakeModels]:
     models = FakeModels(outcomes)
-    client = SimpleNamespace(aio=SimpleNamespace(models=models))
-    return Gemini(Settings(_env_file=None, gemini_api_key=KEY), client), models
+    return Gemini(Settings(_env_file=None, gemini_api_key=KEY), models.client), models
 
 
 def budget(max_retries: int = 2, attempt_seconds: float = 15, total_seconds: float = 45) -> TimeBudget:

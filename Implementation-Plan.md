@@ -167,12 +167,12 @@ Covers RAG-1, RAG-3 and ING-3.
 
 Covers ING-1, ING-7 to ING-9 and API-1 to API-3.
 
-- [ ] Build `POST /ingest` for notes, returning 202 straight away
-- [ ] Process notes in the background, with a limit on how many run at once to protect the free tier
-- [ ] Record a readable reason for every failure, and log one summary line per item
-- [ ] Reject duplicates, and process `failed` items again
-- [ ] Mark leftover `processing` items as `failed` on startup
-- [ ] Build `GET /items`, and `GET /items/{id}`, which retrying a failed note needs
+- [x] Build `POST /ingest` for notes, returning 202 straight away
+- [x] Process notes in the background, with a limit on how many run at once to protect the free tier
+- [x] Record a readable reason for every failure, and log one summary line per item
+- [x] Reject duplicates, and process `failed` items again
+- [x] Mark leftover `processing` items as `failed` on startup
+- [x] Build `GET /items`, and `GET /items/{id}`, which retrying a failed note needs
 
 **Tests:** empty and oversized notes are rejected; duplicates return 409; a failed item can be retried and keeps its ID; every status change gets a later `updated_at`; an unknown item returns 404; a Gemini failure marks the item as `failed`; restart recovery works.
 
