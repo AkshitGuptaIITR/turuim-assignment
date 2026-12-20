@@ -56,3 +56,6 @@ def configure_logging() -> None:
     # gemini.py logs each Gemini call, so these lines would only repeat it.
     for name in ("httpx2", "google_genai"):
         logging.getLogger(name).setLevel(logging.WARNING)
+    # These report every page they can't read. We save our own reason with the item.
+    for name in ("trafilatura", "htmldate", "courlan"):
+        logging.getLogger(name).setLevel(logging.CRITICAL)

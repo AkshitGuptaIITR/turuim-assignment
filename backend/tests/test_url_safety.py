@@ -39,6 +39,7 @@ def test_url_is_cleaned(text: str, expected: str):
         "http://[::1",
         "http://[fe80::1%25eth0]/",
         "http://①②⑦.0.0.1/",
+        "http://example.com/\ud800",
     ],
 )
 def test_malformed_url_is_rejected(text: str):
@@ -57,6 +58,8 @@ def test_url_with_a_username_is_rejected(text: str):
 def test_long_url_is_rejected():
     with pytest.raises(ValueError, match="2,048"):
         clean_url("https://example.com/" + "a" * 2048)
+    with pytest.raises(ValueError, match="2,048"):
+        clean_url("https://example.com/" + "ä" * 1000)  # Each one is stored as %C3%A4.
 
 
 @pytest.mark.parametrize("address", ["8.8.8.8", "93.184.215.14", "2606:4700::1111", "2a00:1450:4001:80b::200e"])

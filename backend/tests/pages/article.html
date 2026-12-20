@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Choosing a database | Example Blog</title>
+  <script>window.tracking = "tracking-script";</script>
+  <style>.menu { color: red; }</style>
+</head>
+<body>
+  <nav><ul><li><a href="/">Menu home</a></li><li><a href="/about">Menu about</a></li></ul></nav>
+  <div class="cookie-banner">We use cookies to improve your experience.</div>
+  <main>
+    <article>
+      <h1>Choosing a database<a class="headerlink" href="#choosing">¶</a></h1>
+      <p>SQLite keeps the whole database in a single file, so there is no server to install or run.</p>
+      <p>It allows only one writer at a time. That is fine for an app with a single user — even a busy one.</p>
+      <h2>Setting it up</h2>
+      <p>Turn on foreign keys for every connection:</p>
+      <pre><code>connection = sqlite3.connect("app.db")
+if connection:
+    connection.execute("PRAGMA foreign_keys = ON")</code></pre>
+      <ul><li>Back up the file every night.</li><li>Keep it out of version control.</li></ul>
+    </article>
+  </main>
+  <aside><h3>Related posts</h3><a href="/other">Sidebar link to another post</a></aside>
+  <footer><p>Footer copyright 2026 Example Blog</p><a href="/privacy">Privacy policy</a></footer>
+</body>
+</html>

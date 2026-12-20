@@ -16,10 +16,15 @@ from app.services.question_answering import QuestionAnsweringService
 from app.storage.database import Database
 from app.storage.items import ItemStore
 from app.storage.messages import MessageStore
+from app.web.page_fetcher import PageFetcher
 
 
-def create_app(settings: Settings | None = None, gemini_client: genai.Client | None = None) -> FastAPI:
-    """Tests pass their own settings and a fake Gemini client."""
+def create_app(
+    settings: Settings | None = None,
+    gemini_client: genai.Client | None = None,
+    page_fetcher: PageFetcher | None = None,
+) -> FastAPI:
+    """Tests pass their own settings, and fakes for Gemini and the internet."""
     configure_logging()
     settings = settings or load_settings()
 
@@ -33,7 +38,7 @@ def create_app(settings: Settings | None = None, gemini_client: genai.Client | N
 
     app = FastAPI(title="AI Knowledge Inbox")
     app.state.items = item_store
-    app.state.ingestion = IngestionService(item_store, gemini)
+    app.state.ingestion = IngestionService(item_store, gemini, page_fetcher or PageFetcher())
     app.state.question_answering = QuestionAnsweringService(item_store, MessageStore(database), gemini)
     app.include_router(items.router)
     app.include_router(chat.router)

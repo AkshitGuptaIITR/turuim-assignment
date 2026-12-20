@@ -219,11 +219,11 @@ Covers ING-5 and ING-6. This is the main security risk, so it gets its own phase
 
 Covers ING-2, ING-4 and ING-10.
 
-- [ ] Extract the title and main text with `trafilatura`, keeping paragraph breaks
-- [ ] Reject pages with almost no text, or with more than the limit
-- [ ] Store the original HTML and the extracted text
-- [ ] Connect URLs to the background processing built in phase 3
-- [ ] Run extraction outside the event loop, so a large page doesn't delay other requests
+- [x] Extract the title and main text with `trafilatura`, keeping paragraph breaks
+- [x] Reject pages with almost no text, or with more than the limit
+- [x] Store the original HTML and the extracted text
+- [x] Connect URLs to the background processing built in phase 3
+- [x] Run extraction outside the event loop, so a large page doesn't delay other requests
 
 **Tests:** menus and footers are removed from a saved sample page; an empty page fails with `no_readable_text`; too much text fails with `content_too_large`; the same URL written differently counts as a duplicate; the original HTML is never returned.
 

@@ -1,4 +1,4 @@
-"""Uses Google's real response and error types, with no network calls."""
+"""Stand-ins for Gemini, with Google's real response and error types, and for web pages. Nothing uses the network."""
 
 import asyncio
 from collections.abc import Callable
@@ -7,6 +7,8 @@ from types import SimpleNamespace
 from google.genai import types
 from google.genai.errors import ClientError, ServerError
 from pydantic import BaseModel
+
+from app.web.page_fetcher import FetchedPage
 
 
 class Answer(BaseModel):
@@ -41,6 +43,19 @@ class FakeModels:
 
     async def generate_content(self, **call):
         return await self._next(**call) or answer()
+
+
+class FakePages:
+    """Takes the place of PageFetcher. Each URL has a page to return, or an exception to raise."""
+
+    def __init__(self) -> None:
+        self.by_url: dict[str, FetchedPage | Exception] = {}
+
+    async def fetch(self, url: str) -> FetchedPage:
+        page = self.by_url[url]
+        if isinstance(page, Exception):
+            raise page
+        return page
 
 
 def embeddings(count: int, dimensions: int = 768) -> types.EmbedContentResponse:

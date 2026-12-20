@@ -78,6 +78,16 @@ To run the backend tests, use `uv run pytest` in `backend/`.
 - The size limit counts decompressed bytes while downloading, so a small compressed file can't grow into a huge page.
 - Proxy settings from the environment are ignored, because a proxy would look up the name itself and skip the check. The app therefore can't fetch pages on a network that only allows access through a proxy.
 
+**Phase 6**
+
+- `trafilatura` finds the main content, but its text output has no blank lines between paragraphs, and chunking splits on those first. So we build the text from its list of blocks instead. One long essay went from a single 66,000-character paragraph to 234 paragraphs.
+- A page with fewer than 100 characters of text fails with `no_readable_text`. Two pages that need JavaScript still gave 57 and 73 characters, such as "You need to enable JavaScript to run this app."
+- The page's text is saved before the embeddings are created. If Gemini fails, the user can still read the page, but it isn't searchable. A retry fetches the page again.
+- Extraction runs in a separate thread. Normal pages took under a second, except the first one after a server start, which took 2.6 seconds. In a test, extracting a Wikipedia article delayed other work by 15 ms at most.
+- Gemini's free per-minute limit slows down long pages. A page with 165,000 characters took 83 seconds to become ready, and most of that was waiting for the limit.
+- Known limits: pages that need JavaScript can't be read, and some clutter remains, such as a list of recent posts at the end of an article.
+
 **For the production section**
 
 - There is no login, because the app is local and single-user. Before putting it online: add login through an existing identity provider, give every item, chunk and message an owner and filter every query by it, including the vector search, and add rate limits per user.
+- Extract pages in a separate process with a time limit. A 5 MB test page made only of links took about a minute, and once blocked the whole server for 19 seconds.

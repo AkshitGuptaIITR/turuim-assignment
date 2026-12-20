@@ -21,14 +21,12 @@ def clean_url(text: str) -> str:
 
     Raises ValueError, with a message for the user, if it isn't a web address we can fetch.
     """
-    if len(text) > MAX_URL_LENGTH:
-        raise ValueError(f"Web addresses can have up to {MAX_URL_LENGTH:,} characters. Yours has {len(text):,}.")
     malformed = ValueError("Enter a full web address starting with http:// or https://.")
     try:
         # Parsing also lowercases the scheme and host, and drops a default port.
         url = httpx2.URL(text).copy_with(fragment=None)
         url = httpx2.URL(str(url.copy_with(raw_path=url.raw_path)))
-    except httpx2.InvalidURL:
+    except (httpx2.InvalidURL, UnicodeError):  # UnicodeError: half of a character pair, as in schemas.py.
         raise malformed from None
     if url.scheme not in ("http", "https") or not url.host or "%" in url.host:
         raise malformed
@@ -37,7 +35,10 @@ def clean_url(text: str) -> str:
     if url.userinfo:
         # These can also disguise the real host: http://example.com@127.0.0.1/ goes to 127.0.0.1.
         raise ValueError("Web addresses with a username or password can't be saved.")
-    return str(url)
+    cleaned = str(url)
+    if len(cleaned) > MAX_URL_LENGTH:  # Checked last, because cleaning can make it longer.
+        raise ValueError(f"Web addresses can have up to {MAX_URL_LENGTH:,} characters. Yours has {len(cleaned):,}.")
+    return cleaned
 
 
 async def resolve_host(host: str, port: int) -> list[str]:

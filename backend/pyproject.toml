@@ -8,6 +8,7 @@ dependencies = [
     "httpx2>=2.18.1",
     "numpy>=2.4.6",
     "pydantic-settings>=2.16.4",
+    "trafilatura>=2.4.0",
     "uvicorn>=0.58.0",
 ]
 

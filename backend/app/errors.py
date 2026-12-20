@@ -72,6 +72,13 @@ class ContentTooLarge(AppError):
     code = "content_too_large"
 
 
+class NoReadableText(AppError):
+    code = "no_readable_text"
+
+    def __init__(self) -> None:
+        super().__init__("No readable text was found on this page. It may need JavaScript to show its content.")
+
+
 class ProviderError(AppError):
     status = 502
     code = "provider_error"
@@ -115,6 +122,9 @@ async def handle_validation_error(request: Request, error: RequestValidationErro
     problem = error.errors()[0]
     if problem["type"] == "json_invalid":
         return error_response(422, "invalid_input", "The request body isn't valid JSON.")
+
+    if problem["type"] in ("union_tag_invalid", "union_tag_not_found"):
+        return error_response(422, "invalid_input", "Check 'type': it must be 'note' or 'url'.", {"field": "type"})
 
     field = problem["loc"][-1]
     if field == "body":

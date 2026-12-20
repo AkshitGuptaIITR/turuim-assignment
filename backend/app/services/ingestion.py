@@ -9,27 +9,35 @@ from app.config import (
     CHUNK_TOKENS,
     INGESTION_LIMITS,
     MAX_CONCURRENT_INGESTIONS,
-    MAX_NOTE_TITLE_LENGTH,
+    MAX_TITLE_LENGTH,
 )
 from app.errors import INTERNAL_ERROR_MESSAGE, AppError
 from app.gemini import Gemini, TimeBudget
 from app.logging_setup import item_id_var, record_duration
 from app.rag.chunking import split_text
-from app.storage.items import Item, ItemStore
+from app.storage.items import Item, ItemDetail, ItemStore
+from app.web.page_fetcher import PageFetcher
+from app.web.text_extraction import extract_page
 
 logger = logging.getLogger(__name__)
 
 
 class IngestionService:
-    def __init__(self, items: ItemStore, gemini: Gemini) -> None:
+    def __init__(self, items: ItemStore, gemini: Gemini, page_fetcher: PageFetcher) -> None:
         self._items = items
         self._gemini = gemini
+        self._page_fetcher = page_fetcher
         self._slots = asyncio.Semaphore(MAX_CONCURRENT_INGESTIONS)
 
     def save_note(self, content: str) -> Item:
         """Saves a note as `processing`. The caller must then run process()."""
         content_key = "note:" + hashlib.sha256(content.encode()).hexdigest()
-        return self._items.create_or_retry("note", content_key, title=_note_title(content), content=content)
+        title = _shorten_title(content.splitlines()[0])
+        return self._items.create_or_retry("note", content_key, title=title, content=content)
+
+    def save_url(self, url: str) -> Item:
+        """Like save_note(). Expects a URL from clean_url(), so that the same address is never saved twice."""
+        return self._items.create_or_retry("url", "url:" + url, url=url)
 
     async def process(self, item_id: int) -> None:
         """Never raises for a failed item. The failure is saved with the item instead."""
@@ -40,6 +48,8 @@ class IngestionService:
             failure: tuple[str, str] | None = None
             try:
                 item = await asyncio.to_thread(self._items.get, item_id)
+                if item.type == "url":
+                    item = await self._load_page(item, timings)
                 chunks = split_text(item.content, CHUNK_TOKENS, CHUNK_OVERLAP_TOKENS)
                 with record_duration(timings, "embedding_ms"):
                     embeddings = await self._gemini.embed_documents(chunks, item.title, TimeBudget(INGESTION_LIMITS))
@@ -65,9 +75,17 @@ class IngestionService:
                 },
             )
 
+    async def _load_page(self, item: ItemDetail, timings: dict[str, int]) -> ItemDetail:
+        with record_duration(timings, "fetching_ms"):
+            fetched = await self._page_fetcher.fetch(item.url)
+        with record_duration(timings, "extracting_ms"):
+            page = await asyncio.to_thread(extract_page, fetched)
+        title = _shorten_title(page.title) if page.title else None
+        return await asyncio.to_thread(self._items.save_page, item.id, title, page.text, page.original)
 
-def _note_title(content: str) -> str:
-    first_line = content.splitlines()[0].strip()
-    if len(first_line) <= MAX_NOTE_TITLE_LENGTH:
-        return first_line
-    return first_line[: MAX_NOTE_TITLE_LENGTH - 1].rstrip() + "…"
+
+def _shorten_title(title: str) -> str:
+    title = title.strip()
+    if len(title) <= MAX_TITLE_LENGTH:
+        return title
+    return title[: MAX_TITLE_LENGTH - 1].rstrip() + "…"

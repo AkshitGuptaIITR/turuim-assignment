@@ -82,6 +82,16 @@ class ItemStore:
             rows = connection.execute(f"SELECT {ITEM_COLUMNS} FROM items ORDER BY id DESC").fetchall()
         return [Item(**row) for row in rows]
 
+    def save_page(self, item_id: int, title: str | None, content: str, original_html: str) -> ItemDetail:
+        """Saves what was fetched for a URL. Kept even if a later step fails."""
+        with self._database.transaction() as connection:
+            row = connection.execute(
+                f"""UPDATE items SET title = ?, content = ?, original_html = ?
+                WHERE id = ? RETURNING {ITEM_COLUMNS}, content""",
+                (title, content, original_html, item_id),
+            ).fetchone()
+        return ItemDetail(**row)
+
     def mark_ready(self, item_id: int, chunks: list[str], embeddings: list[list[float]], embedding_model: str) -> Item:
         """Saves the chunks and the `ready` status together, so a failure leaves nothing searchable."""
         with self._database.transaction() as connection:

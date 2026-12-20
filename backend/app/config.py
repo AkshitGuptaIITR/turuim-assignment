@@ -10,13 +10,15 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
 MAX_NOTE_LENGTH = 20_000
-MAX_NOTE_TITLE_LENGTH = 100
+MAX_TITLE_LENGTH = 100
 PREVIEW_LENGTH = 200
 MAX_QUESTION_LENGTH = 1_000
 
 MAX_URL_LENGTH = 2_048
 MAX_PAGE_BYTES = 5_000_000
 MAX_REDIRECTS = 5
+MAX_PAGE_TEXT_LENGTH = 200_000
+MIN_PAGE_TEXT_LENGTH = 100  # Less than this is usually a page that needs JavaScript.
 PAGE_TIMEOUT_SECONDS = 10  # For the whole download, including redirects.
 PAGE_CONNECT_TIMEOUT_SECONDS = 3  # For each address, so there's time to try the next one.
 

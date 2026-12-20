@@ -8,7 +8,7 @@ from fastapi import FastAPI
 from app.config import Settings
 from app.logging_setup import JsonFormatter
 from app.main import create_app
-from fakes import FakeModels
+from fakes import FakeModels, FakePages
 
 
 @pytest.fixture
@@ -22,8 +22,13 @@ def fake_gemini() -> FakeModels:
 
 
 @pytest.fixture
-def app(settings: Settings, fake_gemini: FakeModels) -> FastAPI:
-    return create_app(settings, fake_gemini.client)
+def fake_pages() -> FakePages:
+    return FakePages()
+
+
+@pytest.fixture
+def app(settings: Settings, fake_gemini: FakeModels, fake_pages: FakePages) -> FastAPI:
+    return create_app(settings, fake_gemini.client, fake_pages)
 
 
 @pytest.fixture

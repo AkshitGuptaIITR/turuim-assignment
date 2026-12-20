@@ -74,7 +74,7 @@ Rate limiting returns 503 rather than 429, because the limit is between our serv
 |---|---|
 | `type` | `note` or `url` |
 | `status` | `processing`, `ready` or `failed` |
-| `title` | The first line of a note, shortened to 100 characters, or the page title. `null` until a page is fetched, or if it has no title. |
+| `title` | The first line of a note, or the page title, shortened to 100 characters. `null` until a page is fetched, or if it has no title. |
 | `url` | `null` for notes |
 | `preview` | The first 200 characters of text. `null` until a page is fetched. |
 | `error` | `null` unless `status` is `failed`, then an object with `code` and `message` |
@@ -207,7 +207,7 @@ Starting values, set in one configuration module.
 | URL length | 2,048 characters |
 | Question length | 1–1,000 characters |
 | Page download size | 5 MB |
-| Text extracted from a page | 200,000 characters |
+| Text extracted from a page | 100–200,000 characters |
 | Page fetch time | 10 seconds in total |
 | Redirects | 5 |
 | Time for one Gemini call | 15 seconds for a question, 30 seconds for saving an item |

@@ -1,11 +1,12 @@
 """Request and response models (see API.md)."""
 
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.config import MAX_NOTE_LENGTH, MAX_QUESTION_LENGTH
 from app.storage.items import Item, ItemDetail
+from app.web.url_safety import clean_url
 
 
 class NoteRequest(BaseModel):
@@ -16,6 +17,19 @@ class NoteRequest(BaseModel):
     @classmethod
     def check_content(cls, content: str) -> str:
         return _check_text(content, MAX_NOTE_LENGTH, empty_message="Enter some text for the note.")
+
+
+class UrlRequest(BaseModel):
+    type: Literal["url"]
+    url: str
+
+    @field_validator("url")
+    @classmethod
+    def check_url(cls, url: str) -> str:
+        return clean_url(url.strip())
+
+
+IngestRequest = Annotated[NoteRequest | UrlRequest, Field(discriminator="type")]
 
 
 class QuestionRequest(BaseModel):

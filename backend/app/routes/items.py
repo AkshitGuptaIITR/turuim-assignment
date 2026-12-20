@@ -5,7 +5,7 @@ from typing import Annotated
 from fastapi import APIRouter, BackgroundTasks, Depends, Path, Request
 
 from app.errors import ItemNotFound
-from app.schemas import ItemDetailResponse, ItemListResponse, ItemResponse, NoteRequest
+from app.schemas import IngestRequest, ItemDetailResponse, ItemListResponse, ItemResponse, NoteRequest
 from app.services.ingestion import IngestionService
 from app.storage.items import ItemStore
 
@@ -24,11 +24,11 @@ def get_item_store(request: Request) -> ItemStore:
 
 @router.post("/ingest", status_code=202)
 def ingest(
-    body: NoteRequest,
+    body: IngestRequest,
     background_tasks: BackgroundTasks,
     ingestion: Annotated[IngestionService, Depends(get_ingestion)],
 ) -> ItemResponse:
-    item = ingestion.save_note(body.content)
+    item = ingestion.save_note(body.content) if isinstance(body, NoteRequest) else ingestion.save_url(body.url)
     background_tasks.add_task(ingestion.process, item.id)
     return ItemResponse.from_item(item)
 
