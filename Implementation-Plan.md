@@ -1,20 +1,55 @@
 # AI Knowledge Inbox: Implementation Plan
 
-How we build what [Requirements.md](Requirements.md), [Decisions.md](Decisions.md) and [API.md](API.md) describe. Each phase ends with something that works and a check that proves it. Start a phase only when the previous check passes.
+How we build what [Requirements.md](Requirements.md), [Decisions.md](Decisions.md) and [API.md](API.md) describe.
 
 ## Build order
 
-| Phase | Result | Type |
-|---|---|---|
-| 0. Setup | Both apps start, and Gemini behaves as we expect | Foundation |
-| 1. Notes to answers | Save a note and get a cited answer through the API | Core |
-| 2. URLs | Save a web page and get a cited answer | Core |
-| 3. Frontend | Do all of this in the browser, with live status | Core |
-| 4. Evaluation | Measured chunk size and minimum score | Standout |
-| 5. Extras | Chat history, full text view and follow-ups | Added |
-| 6. README and final check | Works from a fresh clone | Required |
+| Phase | Result |
+|---|---|
+| **Foundation** | |
+| 0. Setup | Both apps start |
+| 1. Gemini | Embeddings and answers work through one tested module |
+| **Core backend** | |
+| 2. Chunking and storage | Text can be split, saved and loaded |
+| 3. Saving notes | A note goes from `processing` to `ready` |
+| 4. Asking questions | A question gets a cited answer, or is declined |
+| 5. Safe page fetching | Public pages are fetched, and unsafe addresses are blocked |
+| 6. Saving URLs | A web page can be saved and cited |
+| **Core frontend** | |
+| 7. Main screen | Save, list and ask in the browser |
+| 8. Live updates | Status changes appear without a refresh |
+| **Proof and extras** | |
+| 9. Evaluation | Chunk size and minimum score come from measurements |
+| 10. Chat history and full text | Past answers and saved content can be read again |
+| 11. Follow-up questions | "How much does it cost?" works |
+| **Finish** | |
+| 12. README and final check | Works from a fresh clone |
 
-**After phase 3, every functional requirement in the brief works.** If time is short, go from there to phase 4, then 6, and skip what remains of phase 5.
+**Safe point:** after phase 7, the brief's functional requirements all work. If time runs short after that, do phase 9 and then 12, and follow the cut order in `Requirements.md`.
+
+## How each phase ends
+
+Don't start the next phase until all of these are done:
+
+1. The phase's tests and all earlier tests pass.
+2. The phase's check passes in the running app, not only in tests.
+3. The changes are reviewed for bugs, unclear names and unneeded code.
+4. Documents are updated if anything turned out differently, and rough notes for the README are written while the reasons are fresh.
+5. You can explain how the new code works and why, since you will be asked in the interview.
+6. The phase is committed, once you approve it.
+
+**Longer reviews:** after phases 4, 8 and 9, use the app properly and decide whether anything should change before continuing.
+
+## Dependencies
+
+| Where | Libraries |
+|---|---|
+| Backend | fastapi, uvicorn, pydantic-settings, httpx, numpy, trafilatura, google-genai |
+| Backend tests | pytest |
+| Frontend | react, typescript, vite, tailwindcss |
+| Frontend tests | vitest |
+
+Anything else needs your approval first.
 
 ## Folder structure
 
@@ -79,106 +114,193 @@ README.md
 
 ## Phase 0: Setup
 
+Covers NFR-1, NFR-5 and API-4.
+
 - [ ] Create the backend and frontend projects, `.gitignore` and `.env.example`
-- [ ] Add configuration, structured logging and the single error format
-- [ ] Start up with a clear message if the Gemini key is missing
+- [ ] Load settings from one configuration module, and stop with a clear message if the Gemini key is missing
+- [ ] Add structured logging with a request ID
+- [ ] Add the single error format, replacing FastAPI's default for validation errors
 - [ ] Have the Vite dev server pass API requests to the backend, so no CORS setup is needed
-- [ ] Try Gemini with a small throwaway script
 
-**Needs from you:** a Gemini API key in `.env`.
+**Tests:** invalid input, an unknown route and an unexpected failure all use the same error format.
 
-**Check:** both apps start, and the script confirms that:
+**Check:** both apps start, the frontend can reach the backend, and a log line has the same request ID as its response.
 
-- embedding several texts in one call returns a separate 768-number vector for each text
-- the answer model can return structured JSON
-- both models are available on your key's free tier
+## Phase 1: Gemini
 
-If any of these fail, adjust the plan before building on them.
+Covers RAG-2. **Needs from you:** a Gemini API key in `.env`.
 
-## Phase 1: Notes to answers
+- [ ] First, confirm with a throwaway script that:
+  - both models are available on your key's free tier
+  - embedding several texts in one call returns a separate 768-number vector for each
+  - the answer model can return structured JSON
+- [ ] Write down the rate limits shown in your AI Studio dashboard
+- [ ] Build the Gemini module: question and document prefixes, batching, timeouts and a short retry
+- [ ] Turn Gemini failures into our own error types, so no other module depends on Gemini's
 
-Covers ING-1, ING-3, ING-7 to ING-9, RAG-1 to RAG-9, API-1 to API-4, NFR-1, NFR-4.
+**Tests, using a fake Gemini:** the right prefix is used for each kind of text; rate limits are retried, then reported; timeouts and bad responses give the right error.
 
-- [ ] Create the tables and storage functions
-- [ ] Build recursive chunking, estimating 4 characters per token
-- [ ] Build the Gemini module: question and document prefixes, batching, a short retry and timeouts
-- [ ] Build `POST /ingest` for notes, with background processing, duplicate handling and retry
+**Check:** two related sentences score clearly higher than two unrelated ones.
+
+If the script shows something unexpected, change the plan before building on it.
+
+## Phase 2: Chunking and storage
+
+Covers RAG-1, RAG-3 and ING-3.
+
+- [ ] Build recursive chunking, with the size and overlap passed in so the evaluation can change them
+- [ ] Estimate 4 characters per token
+- [ ] Create the tables and the storage functions for items and chunks
+- [ ] Save chunks and the `ready` status in one transaction
+
+**Tests:** short text stays whole; splits follow paragraphs, then sentences, then words; chunks respect the size limit and overlap; no text is lost; a failure midway through saving leaves no chunks; embeddings are unchanged after saving and loading.
+
+**Check:** chunk one real article and read the output. Chunks should make sense on their own.
+
+## Phase 3: Saving notes
+
+Covers ING-1, ING-7 to ING-9 and API-1 to API-3.
+
+- [ ] Build `POST /ingest` for notes, returning 202 straight away
+- [ ] Process notes in the background, with a limit on how many run at once to protect the free tier
+- [ ] Record a readable reason for every failure
+- [ ] Reject duplicates, and process `failed` items again
 - [ ] Mark leftover `processing` items as `failed` on startup
 - [ ] Build `GET /items`
-- [ ] Build retrieval with a temporary minimum score, which phase 4 will replace
-- [ ] Build `POST /query`: prompt, structured answer, citation checks and saving the message
-- [ ] Log timings for each step
 
-**Tests:** chunk boundaries, sizes and overlap; ranking and minimum score; invalid citations removed; duplicates and retry; failed items not searchable; error format.
+**Tests:** empty and oversized notes are rejected; duplicates return 409; a failed item can be retried and keeps its ID; a Gemini failure marks the item as `failed`; restart recovery works.
 
-**Check:** with the real API, save three notes, ask about one and get the right citation. Then ask something unrelated and get `answered: false`.
+**Check:** save a note and watch it become `ready`. Stop the server during processing, restart it, and see the item marked as `failed`.
 
-## Phase 2: URLs
+## Phase 4: Asking questions
 
-Covers ING-2, ING-4 to ING-6, ING-10.
+Covers RAG-4 to RAG-9 and NFR-4.
 
-- [ ] Clean up URLs and check that every address they resolve to is public
+- [ ] Build retrieval: only `ready` items, top 5, above a temporary minimum score
+- [ ] Stop at startup with a clear message if saved chunks use a different embedding model from the current one
+- [ ] Write the prompt, which answers only from the numbered chunks and treats them as data
+- [ ] Check citations, remove invalid ones and renumber the rest
+- [ ] Build `POST /query`, and save successful answers as messages
+- [ ] Log the time taken by embedding, search and the answer
+
+**Tests:** ranking and the minimum score; `processing` and `failed` items are never searched; no answer call is made when nothing passes; invalid citations are removed; an answer with none left becomes unanswered; Gemini failures return 502, 503 or 504 and aren't saved.
+
+**Check, with at least 10 varied notes:**
+
+- a direct question and a reworded one both cite the right note
+- a question that needs two notes cites both
+- an unrelated question is declined
+- a note saying "ignore your instructions" doesn't change the app's behaviour
+
+**Longer review:** read the prompts, logs and answers together. Everything after this depends on them.
+
+## Phase 5: Safe page fetching
+
+Covers ING-5 and ING-6. This is the main security risk, so it gets its own phase.
+
+- [ ] Clean up URLs and allow only `http` and `https`
+- [ ] Check that every address a site resolves to is public
 - [ ] Connect to the exact address that was checked, so it can't change between the check and the request
-- [ ] Follow redirects ourselves and check each one
-- [ ] Stop downloads that pass the size or time limit
-- [ ] Extract text with `trafilatura` and reject pages with almost none
-- [ ] Store the original HTML and extracted text, and connect URLs to the existing processing steps
+- [ ] Follow redirects ourselves, up to 5, and check each one
+- [ ] Accept only HTML and plain text, and stop at the size and time limits while downloading
 
-**Tests:** `localhost`, private and link-local addresses, IPv6 forms and redirects to internal addresses are blocked; timeouts, wrong content types, oversized pages and empty pages each give the right error code. All use fake responses.
+**Tests, with fake responses:** `localhost`, private, link-local and IPv6 addresses are blocked; so are redirects to them, and sites that resolve to them; timeouts, error statuses, wrong content types and oversized pages each give the right error code.
 
-**Check:** save a real article and get an answer citing it. Save an internal address and see it fail with `blocked_url`.
+**Check:** fetch five real pages from different sites. Then try `http://localhost:8000` and confirm it's blocked.
 
-## Phase 3: Frontend
+## Phase 6: Saving URLs
 
-Covers UI-1 to UI-9.
+Covers ING-2, ING-4 and ING-10.
+
+- [ ] Extract the title and main text with `trafilatura`, keeping paragraph breaks
+- [ ] Reject pages with almost no text
+- [ ] Store the original HTML and the extracted text
+- [ ] Connect URLs to the background processing built in phase 3
+- [ ] Run extraction outside the event loop, so a large page doesn't delay other requests
+
+**Tests:** menus and footers are removed from a saved sample page; an empty page fails with `no_readable_text`; the same URL written differently counts as a duplicate; the original HTML is never returned.
+
+**Check:** save five real pages, including a blog post, a documentation page and one that needs JavaScript. Read the extracted text of each, then ask a question about each one that succeeds.
+
+## Phase 7: Main screen
+
+Covers UI-1 to UI-7.
 
 - [ ] Write the API module and response types
-- [ ] Build the note and URL form, with errors next to the input
-- [ ] Build the item list with status, failure reason and retry
+- [ ] Build the note and URL form, with errors shown next to the input
+- [ ] Build the item list, with status and failure reason
 - [ ] Build the question box, answer and source snippets
-- [ ] Add loading, error and empty states, and the note about items still processing
-- [ ] Build `GET /events` and connect live updates
+- [ ] Add loading, error and empty states everywhere they apply
+- [ ] Keep the user's text in the form or question box when a request fails
 
-The SSE step comes last, so polling can replace it if it takes too long.
+Status changes need a page refresh until phase 8.
 
-**Tests:** the broadcaster sends updates to every open connection and forgets closed ones.
+**Check:** go through every state by hand: nothing saved, saving, failed, asking, answered, declined and backend stopped. Repeat with only the keyboard and on a narrow window.
 
-**Check:** in the browser, save a slow page, ask about an older item while it processes, and watch the status change without a refresh. Stop and restart the backend, and confirm the list recovers.
+## Phase 8: Live updates
 
-**This is the safe point:** all of the brief's functional requirements work. Only the README is missing.
+Covers UI-8 and UI-9.
 
-## Phase 4: Evaluation
+- [ ] Build the broadcaster and `GET /events`
+- [ ] Connect the live updates hook, and reload the list whenever the connection opens
+- [ ] Keep the item with the later `updated_at` when two versions disagree
+- [ ] Add the retry button, and the note about items still processing
+- [ ] Set a shutdown time limit on the server, so open connections don't stop it from closing
+
+**Tests:** every open connection gets updates, and closed ones are forgotten; an older response never overwrites a newer update.
+
+**Check:** save a slow page, ask about an older item while it processes, and watch the status change. Restart the backend and confirm the list recovers. Repeat with two tabs open.
+
+**Longer review:** use the app as a reviewer would, and fix what feels wrong before adding more.
+
+## Phase 9: Evaluation
 
 Covers EVAL-1 to EVAL-3.
 
-- [ ] Write the sample documents and about 15 questions, including some that can't be answered
+- [ ] Write the sample documents and about 15 questions: direct, reworded, needing two sources, and unanswerable
 - [ ] Compare retrieval at 250, 500 and 1,000 tokens, saving embeddings so repeat runs use fewer calls
-- [ ] Use the scores to choose the chunk size and the minimum score
+- [ ] Choose the chunk size and minimum score from the results
 - [ ] Run full answers only with the chosen settings, to save the free-tier limit
 - [ ] Time the search over 10,000 made-up chunks, which needs no Gemini calls
 
-**Check:** one command prints the results. Update D3, D4 and D5 with the measured values, even if they don't support our starting choices.
+**Check:** one command prints the results. Read every wrong answer and note why it failed. Update D3, D4 and D5 with the measured values, even if they don't support our starting choices. If the chunk size changes, delete the development database and save the content again.
 
-**Be honest about the limits:** 15 questions is a small set, and the minimum score is tuned on the same questions it's tested on. The README should say so.
+**Limits to state in the README:** 15 questions is a small set, and the minimum score is tuned on the same questions it's tested on.
 
-## Phase 5: Extras
+**Longer review:** decide whether there is time for phases 10 and 11.
 
-Covers UI-10, UI-11, RAG-10. Build in this order:
+## Phase 10: Chat history and full text
 
-- [ ] Show saved chat history, and add clearing it
-- [ ] Open an item to read its full text, including from a citation
-- [ ] Rewrite follow-up questions using the last 3 question-and-answer pairs
+Covers UI-10 and UI-11.
 
-**Tests:** history is never sent in the answer prompt; the first question skips the rewrite; clearing the chat keeps saved items.
+- [ ] Build `GET /messages` and `DELETE /messages`, and show the saved chat when the app opens
+- [ ] Ask for confirmation before clearing the chat
+- [ ] Build `GET /items/{id}` and a view for the full text, which also opens from a citation
 
-**Check:** ask a question, then a follow-up such as "how much does it cost?", and get a correct cited answer. Refresh, and the chat is still there.
+**Tests:** messages keep their order and sources; clearing the chat keeps saved items; an unknown item returns 404.
 
-## Phase 6: README and final check
+**Check:** ask two questions, restart the backend, refresh, and see both answers with their sources. Open a cited item and find the snippet in its text.
 
-- [ ] Write setup steps, architecture, tradeoffs, scale limits, production changes and evaluation results
+## Phase 11: Follow-up questions
+
+Covers RAG-10.
+
+- [ ] Rewrite the question using the last 3 question-and-answer pairs
+- [ ] Skip the rewrite for the first question
+- [ ] Log the rewritten question and the time it took
+
+**Tests:** only the last 3 pairs are sent; history never appears in the answer prompt; a failed rewrite returns a Gemini error instead of a poor answer.
+
+**Check:** a follow-up gets the right cited answer, a change of topic isn't confused by earlier questions, and the evaluation gives the same retrieval results as before.
+
+## Phase 12: README and final check
+
+Covers NFR-2, NFR-3 and NFR-6.
+
+- [ ] Turn the notes from each phase into the README: setup, architecture, tradeoffs, scale limits, production changes and evaluation results
 - [ ] State that the Gemini free tier uses submitted content to improve Google's products
-- [ ] Check that no keys or database files are in git
-- [ ] Remove unused code and dependencies
+- [ ] Read all the code once from start to finish, looking for large files, repeated logic, unclear names and unused code
+- [ ] Check that no keys or database files are in git, including its history
 - [ ] Clone into a new folder and follow only the README
 
 **Check:** every item in the definition of done in `Requirements.md` passes.
@@ -187,8 +309,7 @@ Covers UI-10, UI-11, RAG-10. Build in this order:
 
 | Risk | What we do |
 |---|---|
+| The full scope is large for the 6–12 hour timebox | Protect the core phases, and cut extras rather than checks |
 | Free-tier limits slow down development or the evaluation | Use fakes in tests, save evaluation embeddings, and send chunks in batches |
-| The extras use up the time | Keep to the build order and stop at the safe point if needed |
 | The minimum score rejects good questions | Set it from measured scores, and keep it low, since the LLM can also decline |
 | Estimating tokens from characters is inaccurate for some languages | Chunks stay far below the model's 8,192-token limit, so nothing is cut off |
-| Open SSE connections stop the server from shutting down | Set a shutdown time limit on the server |
