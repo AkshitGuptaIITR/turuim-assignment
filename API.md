@@ -190,7 +190,7 @@ event: item_updated
 data: {"id": 12, "type": "url", "status": "ready", ...}
 ```
 
-A comment line is sent every 15 seconds to keep the connection open.
+A comment line is sent when the connection opens, and every 15 seconds after that to keep it open.
 
 **Rules for the client**
 

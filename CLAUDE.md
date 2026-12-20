@@ -83,10 +83,11 @@ The backend uses [uv](https://docs.astral.sh/uv/). Add packages with `uv add`, o
 | Where | Task | Command |
 |---|---|---|
 | `backend/` | Install | `uv sync` |
-| `backend/` | Run on port 8000 | `uv run uvicorn app.main:create_app --factory --reload` |
+| `backend/` | Run on port 8000 | `uv run uvicorn app.main:create_app --factory --reload --timeout-graceful-shutdown 3` |
 | `backend/` | Test | `uv run pytest` |
 | `frontend/` | Install | `npm install` |
 | `frontend/` | Run on port 5173 | `npm run dev` |
 | `frontend/` | Type check and build | `npm run build` |
+| `frontend/` | Test | `npm test` |
 
 Add the evaluation command here when it exists.

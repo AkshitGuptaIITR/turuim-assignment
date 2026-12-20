@@ -1,15 +1,19 @@
 import { useCallback, useEffect, useState } from 'react'
 import { errorMessage, getItem, listItems, saveItem } from '../api/client'
 import type { Item, NewItem } from '../api/types'
+import { mergeItems } from './mergeItems'
 
 export function useItems() {
-  const [items, setItems] = useState<Item[] | null>(null)
+  const [items, setItems] = useState<Item[]>([])
+  const [loaded, setLoaded] = useState(false)
   const [loadError, setLoadError] = useState<string | null>(null)
 
   const load = useCallback(async () => {
-    setLoadError(null)
     try {
-      setItems(await listItems())
+      const response = await listItems()
+      setItems((current) => mergeItems(current, response))
+      setLoaded(true)
+      setLoadError(null)
     } catch (error) {
       setLoadError(errorMessage(error))
     }
@@ -19,11 +23,11 @@ export function useItems() {
     void load()
   }, [load])
 
+  const update = useCallback((item: Item) => setItems((current) => mergeItems(current, [item])), [])
+
   /** Throws if the item can't be saved, so that the form can show why. */
   async function save(newItem: NewItem) {
-    const saved = await saveItem(newItem)
-    if (items === null) await load()
-    else setItems((current) => mergeItem(current ?? [], saved))
+    update(await saveItem(newItem))
   }
 
   /** Sends the same content again. The server recognises it and reuses the item. */
@@ -34,13 +38,6 @@ export function useItems() {
     return save({ type: 'note', content: content ?? '' })
   }
 
-  return { items, loadError, load, save, retry }
-}
-
-/** Adds an item at the top, or replaces its older version. */
-function mergeItem(items: Item[], changed: Item): Item[] {
-  const existing = items.find((item) => item.id === changed.id)
-  if (!existing) return [changed, ...items]
-  if (existing.updated_at >= changed.updated_at) return items
-  return items.map((item) => (item.id === changed.id ? changed : item))
+  // `null` until the first response, because an empty list means that nothing is saved.
+  return { items: loaded ? items : null, loadError, load, update, save, retry }
 }

@@ -1,4 +1,4 @@
-"""Creates the app. Run with: uvicorn app.main:create_app --factory"""
+"""Creates the app. Run with: uvicorn app.main:create_app --factory --timeout-graceful-shutdown 3"""
 
 import sys
 
@@ -10,7 +10,8 @@ from app.errors import register_error_handlers
 from app.gemini import Gemini
 from app.logging_setup import configure_logging
 from app.middleware import RequestContextMiddleware
-from app.routes import chat, items
+from app.routes import chat, events, items
+from app.services.event_broadcaster import EventBroadcaster
 from app.services.ingestion import IngestionService
 from app.services.question_answering import QuestionAnsweringService
 from app.storage.database import Database
@@ -38,10 +39,12 @@ def create_app(
 
     app = FastAPI(title="AI Knowledge Inbox")
     app.state.items = item_store
-    app.state.ingestion = IngestionService(item_store, gemini, page_fetcher or PageFetcher())
+    app.state.broadcaster = EventBroadcaster()
+    app.state.ingestion = IngestionService(item_store, gemini, page_fetcher or PageFetcher(), app.state.broadcaster)
     app.state.question_answering = QuestionAnsweringService(item_store, MessageStore(database), gemini)
     app.include_router(items.router)
     app.include_router(chat.router)
+    app.include_router(events.router)
     app.add_middleware(RequestContextMiddleware)
     register_error_handlers(app)
     return app

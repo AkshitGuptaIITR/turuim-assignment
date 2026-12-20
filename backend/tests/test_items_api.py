@@ -168,10 +168,10 @@ def test_only_a_few_items_are_processed_at_once(app: FastAPI, fake_gemini: FakeM
         return await embed_content(**call)
 
     monkeypatch.setattr(fake_gemini, "embed_content", slow_embed_content)
-    ids = [app.state.ingestion.save_note(f"note {number}").id for number in range(5)]
+    saved = [app.state.ingestion.save_note(f"note {number}") for number in range(5)]
 
     async def process_all() -> None:
-        await asyncio.gather(*(app.state.ingestion.process(item_id) for item_id in ids))
+        await asyncio.gather(*(app.state.ingestion.process(item) for item in saved))
 
     asyncio.run(process_all())
     assert most_at_once == MAX_CONCURRENT_INGESTIONS

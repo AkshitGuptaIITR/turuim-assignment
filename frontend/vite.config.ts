@@ -13,7 +13,17 @@ export default defineConfig({
       '/items': backend,
       '/query': backend,
       '/messages': backend,
-      '/events': backend,
+      '/events': {
+        target: backend,
+        configure: (proxy) => {
+          // If the backend stops, Vite would leave this connection open, and the app would never reconnect.
+          proxy.on('proxyRes', (fromBackend, _request, toBrowser) => {
+            fromBackend.on('close', () => {
+              if (!fromBackend.complete) toBrowser.destroy()
+            })
+          })
+        },
+      },
     },
   },
 })

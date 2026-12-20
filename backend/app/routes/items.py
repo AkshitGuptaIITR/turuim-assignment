@@ -29,7 +29,7 @@ def ingest(
     ingestion: Annotated[IngestionService, Depends(get_ingestion)],
 ) -> ItemResponse:
     item = ingestion.save_note(body.content) if isinstance(body, NoteRequest) else ingestion.save_url(body.url)
-    background_tasks.add_task(ingestion.process, item.id)
+    background_tasks.add_task(ingestion.process, item)
     return ItemResponse.from_item(item)
 
 

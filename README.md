@@ -13,7 +13,7 @@ You need [uv](https://docs.astral.sh/uv/getting-started/installation/), Node 22.
 
    ```shell
    cd backend
-   uv run uvicorn app.main:create_app --factory
+   uv run uvicorn app.main:create_app --factory --timeout-graceful-shutdown 3
    ```
 
    The first run installs Python and the packages if they're missing.
@@ -26,7 +26,7 @@ You need [uv](https://docs.astral.sh/uv/getting-started/installation/), Node 22.
    npm run dev
    ```
 
-To run the backend tests, use `uv run pytest` in `backend/`.
+To run the tests, use `uv run pytest` in `backend/` and `npm test` in `frontend/`.
 
 ## Notes for the full README
 
@@ -93,7 +93,16 @@ To run the backend tests, use `uv run pytest` in `backend/`.
 - If saving or asking fails, the user's text stays in the box. It's cleared only after it worked.
 - Saved text, page titles and answers are always shown as plain text, so HTML inside a note or a page can't run in the browser.
 - While a request runs, inputs are read-only instead of disabled, because disabling an input loses the keyboard focus.
-- There are no automated frontend tests. Every state was checked in a real browser with a script outside the project, using fake Gemini responses for the failures.
+- There are no automated tests for the components. Every state was checked in a real browser with a script outside the project, using fake Gemini responses for the failures.
+
+**Phase 8**
+
+- The server starts listening for a connection before it opens it. The browser reloads the list right after that, so no status change can fall in between.
+- Responses and live updates can arrive in any order. One small function decides which version of an item wins, and it's the one part of the frontend with automated tests. They use Node's own test runner, so there's no extra dependency.
+- A browser stops reconnecting after an error response, which Vite sends while the backend is down. The app then tries again every 2 seconds.
+- Checking in a real browser found two problems that the tests couldn't. Vite held back a new connection until its first data arrived, up to 15 seconds later, so the server now sends a comment at once. Vite also kept connections open after the backend had stopped, so its config now closes them.
+- The server waits at most 3 seconds for unfinished work when it stops. Without that limit it was still running after 12 seconds, because one item was being processed. Interrupted items are marked as failed on the next start.
+- Known limit: each tab keeps one connection open, and browsers allow about six per site over HTTP/1.1, so a seventh tab would hang. HTTP/2 removes this limit.
 
 **For the production section**
 

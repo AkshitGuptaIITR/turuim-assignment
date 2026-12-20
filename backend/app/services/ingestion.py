@@ -15,6 +15,7 @@ from app.errors import INTERNAL_ERROR_MESSAGE, AppError
 from app.gemini import Gemini, TimeBudget
 from app.logging_setup import item_id_var, record_duration
 from app.rag.chunking import split_text
+from app.services.event_broadcaster import EventBroadcaster
 from app.storage.items import Item, ItemDetail, ItemStore
 from app.web.page_fetcher import PageFetcher
 from app.web.text_extraction import extract_page
@@ -23,10 +24,13 @@ logger = logging.getLogger(__name__)
 
 
 class IngestionService:
-    def __init__(self, items: ItemStore, gemini: Gemini, page_fetcher: PageFetcher) -> None:
+    def __init__(
+        self, items: ItemStore, gemini: Gemini, page_fetcher: PageFetcher, broadcaster: EventBroadcaster
+    ) -> None:
         self._items = items
         self._gemini = gemini
         self._page_fetcher = page_fetcher
+        self._broadcaster = broadcaster
         self._slots = asyncio.Semaphore(MAX_CONCURRENT_INGESTIONS)
 
     def save_note(self, content: str) -> Item:
@@ -39,23 +43,24 @@ class IngestionService:
         """Like save_note(). Expects a URL from clean_url(), so that the same address is never saved twice."""
         return self._items.create_or_retry("url", "url:" + url, url=url)
 
-    async def process(self, item_id: int) -> None:
+    async def process(self, saved: Item) -> None:
         """Never raises for a failed item. The failure is saved with the item instead."""
-        item_id_var.set(item_id)
+        item_id_var.set(saved.id)
+        self._broadcaster.publish(saved)  # Other open tabs don't know about it yet.
         async with self._slots:
             timings: dict[str, int] = {}
             chunks: list[str] = []
             failure: tuple[str, str] | None = None
             try:
-                item = await asyncio.to_thread(self._items.get, item_id)
+                item = await asyncio.to_thread(self._items.get, saved.id)
                 if item.type == "url":
                     item = await self._load_page(item, timings)
                 chunks = split_text(item.content, CHUNK_TOKENS, CHUNK_OVERLAP_TOKENS)
                 with record_duration(timings, "embedding_ms"):
                     embeddings = await self._gemini.embed_documents(chunks, item.title, TimeBudget(INGESTION_LIMITS))
                 with record_duration(timings, "saving_ms"):
-                    await asyncio.to_thread(
-                        self._items.mark_ready, item_id, chunks, embeddings, self._gemini.embedding_model
+                    finished = await asyncio.to_thread(
+                        self._items.mark_ready, saved.id, chunks, embeddings, self._gemini.embedding_model
                     )
             except AppError as error:
                 failure = (error.code, error.message)
@@ -64,7 +69,8 @@ class IngestionService:
                 failure = ("internal_error", INTERNAL_ERROR_MESSAGE)
 
             if failure:
-                await asyncio.to_thread(self._items.mark_failed, item_id, *failure)
+                finished = await asyncio.to_thread(self._items.mark_failed, saved.id, *failure)
+            self._broadcaster.publish(finished)
             logger.info(
                 "item_processed",
                 extra={

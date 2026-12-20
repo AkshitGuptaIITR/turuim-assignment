@@ -98,6 +98,7 @@ frontend/
     hooks/                  useItems, useChat, useLiveUpdates, useSubmit
     components/
     App.tsx
+  tests/                    Merging item versions
 .env.example
 .gitignore
 README.md
@@ -248,11 +249,11 @@ Status changes need a page refresh until phase 8.
 
 Covers UI-8 and UI-9.
 
-- [ ] Build the broadcaster and `GET /events`
-- [ ] Connect the live updates hook, and reload the list whenever the connection opens
-- [ ] Keep the item with the later `updated_at` when two versions disagree
-- [ ] Add the note about items still processing
-- [ ] Set a shutdown time limit on the server, so open connections don't stop it from closing
+- [x] Build the broadcaster and `GET /events`
+- [x] Connect the live updates hook, and reload the list whenever the connection opens
+- [x] Keep the item with the later `updated_at` when two versions disagree
+- [x] Add the note about items still processing
+- [x] Set a shutdown time limit on the server, so open connections and unfinished items don't stop it from closing
 
 **Tests:** every open connection gets updates, and closed ones are forgotten; an older response never overwrites a newer update.
 
