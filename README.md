@@ -45,6 +45,14 @@ To run the backend tests, use `uv run pytest` in `backend/`.
 - A daily limit and a per-minute limit are both HTTP 429. Only the per-minute one is retried, because waiting can't fix the other.
 - Passing Gemini a plain list of texts returns one combined vector with no error, so the code checks that it gets one vector per text.
 
+**Phase 2**
+
+- The chunk limit includes the overlap, so a chunk is never larger than the configured size.
+- The overlap starts at a sentence if one fits, or else at a word, so a chunk never starts in the middle of a word unless the text has no spaces.
+- A chunk that can't fit another whole paragraph is closed early. Sizes vary, but paragraphs stay together where possible.
+- Chunks and the `ready` status are saved in one transaction. A test fails the save halfway through and checks that nothing is left behind.
+- Each database use opens its own connection, because SQLite connections can't be shared between threads.
+
 **For the production section**
 
 - There is no login, because the app is local and single-user. Before putting it online: add login through an existing identity provider, give every item, chunk and message an owner and filter every query by it, including the vector search, and add rate limits per user.

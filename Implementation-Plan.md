@@ -154,10 +154,10 @@ If the script shows something unexpected, change the plan before building on it.
 
 Covers RAG-1, RAG-3 and ING-3.
 
-- [ ] Build recursive chunking, with the size and overlap passed in so the evaluation can change them
-- [ ] Estimate 4 characters per token
-- [ ] Create the tables and the storage functions for items and chunks
-- [ ] Save chunks and the `ready` status in one transaction
+- [x] Build recursive chunking, with the size and overlap passed in so the evaluation can change them
+- [x] Estimate 4 characters per token
+- [x] Create the tables and the storage functions for items and chunks
+- [x] Save chunks and the `ready` status in one transaction
 
 **Tests:** short text stays whole; splits follow paragraphs, then sentences, then words; chunks respect the size limit and overlap; no text is lost; a failure midway through saving leaves no chunks; embeddings are unchanged after saving and loading.
 

@@ -1,0 +1,113 @@
+"""Saved items and their chunks."""
+
+import sqlite3
+from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
+
+import numpy as np
+
+from app.config import EMBEDDING_DIMENSIONS
+from app.storage.database import Database
+
+# original_html is left out, because it can be large and is never shown (D16).
+ITEM_COLUMNS = "id, type, status, title, url, content, error_code, error_message, created_at, updated_at"
+
+
+@dataclass(frozen=True)
+class Item:
+    id: int
+    type: str
+    status: str
+    title: str | None
+    url: str | None
+    content: str | None
+    error_code: str | None
+    error_message: str | None
+    created_at: str
+    updated_at: str
+
+
+@dataclass(frozen=True)
+class Chunk:
+    """A chunk with the details of its item that a citation needs."""
+
+    id: int
+    text: str
+    item_id: int
+    item_type: str
+    item_title: str | None
+    item_url: str | None
+
+
+class ItemStore:
+    def __init__(self, database: Database) -> None:
+        self._database = database
+
+    def create(
+        self, type: str, content_key: str, title: str | None = None, url: str | None = None, content: str | None = None
+    ) -> Item:
+        """Saves a new item as `processing`."""
+        now = _format_time(datetime.now(timezone.utc))
+        with self._database.transaction() as connection:
+            row = connection.execute(
+                f"""INSERT INTO items (type, status, title, url, content, content_key, created_at, updated_at)
+                VALUES (?, 'processing', ?, ?, ?, ?, ?, ?) RETURNING {ITEM_COLUMNS}""",
+                (type, title, url, content, content_key, now, now),
+            ).fetchone()
+        return Item(**row)
+
+    def get(self, item_id: int) -> Item | None:
+        with self._database.connect() as connection:
+            row = connection.execute(f"SELECT {ITEM_COLUMNS} FROM items WHERE id = ?", (item_id,)).fetchone()
+        return Item(**row) if row else None
+
+    def mark_ready(self, item_id: int, chunks: list[str], embeddings: list[list[float]], embedding_model: str) -> Item:
+        """Saves the chunks and the `ready` status together, so a failure leaves nothing searchable."""
+        with self._database.transaction() as connection:
+            connection.executemany(
+                "INSERT INTO chunks (item_id, position, text, embedding, embedding_model) VALUES (?, ?, ?, ?, ?)",
+                [
+                    (item_id, position, text, np.asarray(embedding, dtype=np.float32).tobytes(), embedding_model)
+                    for position, (text, embedding) in enumerate(zip(chunks, embeddings, strict=True))
+                ],
+            )
+            row = connection.execute(
+                f"UPDATE items SET status = 'ready', updated_at = ? WHERE id = ? RETURNING {ITEM_COLUMNS}",
+                (_next_updated_at(connection, item_id), item_id),
+            ).fetchone()
+        return Item(**row)
+
+    def load_embeddings(self) -> tuple[list[int], np.ndarray]:
+        """Returns the chunk IDs of every `ready` item, and a matrix with one row per chunk."""
+        with self._database.connect() as connection:
+            rows = connection.execute(
+                """SELECT chunks.id, chunks.embedding FROM chunks JOIN items ON items.id = chunks.item_id
+                WHERE items.status = 'ready' ORDER BY chunks.id"""
+            ).fetchall()
+        vectors = np.frombuffer(b"".join(row["embedding"] for row in rows), dtype=np.float32)
+        return [row["id"] for row in rows], vectors.reshape(len(rows), EMBEDDING_DIMENSIONS)
+
+    def get_chunks(self, chunk_ids: list[int]) -> list[Chunk]:
+        """Returns the chunks in the order of `chunk_ids`."""
+        placeholders = ", ".join("?" * len(chunk_ids))
+        with self._database.connect() as connection:
+            rows = connection.execute(
+                f"""SELECT chunks.id, chunks.text, items.id AS item_id, items.type AS item_type,
+                    items.title AS item_title, items.url AS item_url
+                FROM chunks JOIN items ON items.id = chunks.item_id WHERE chunks.id IN ({placeholders})""",
+                chunk_ids,
+            ).fetchall()
+        chunks = {row["id"]: Chunk(**row) for row in rows}
+        return [chunks[chunk_id] for chunk_id in chunk_ids]
+
+
+def _format_time(time: datetime) -> str:
+    """The format in API.md. Every value has the same length, so they also sort as text."""
+    return time.isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
+def _next_updated_at(connection: sqlite3.Connection, item_id: int) -> str:
+    """Always later than the previous value, because the UI uses it to pick the newest version of an item."""
+    previous = connection.execute("SELECT updated_at FROM items WHERE id = ?", (item_id,)).fetchone()["updated_at"]
+    earliest = datetime.fromisoformat(previous) + timedelta(milliseconds=1)
+    return _format_time(max(datetime.now(timezone.utc), earliest))

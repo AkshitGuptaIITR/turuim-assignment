@@ -1,6 +1,7 @@
 # Secrets and local data
 .env
 *.db
+*.db-journal
 *.sqlite
 *.sqlite3
 
