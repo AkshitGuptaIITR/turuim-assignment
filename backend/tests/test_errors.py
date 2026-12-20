@@ -6,6 +6,8 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from pydantic import BaseModel
 
+from app.errors import ProviderRateLimited
+
 
 class Body(BaseModel):
     question: str
@@ -21,6 +23,10 @@ def client(app: FastAPI) -> TestClient:
     @app.get("/test/crash")
     def crash() -> None:
         raise RuntimeError("secret internal cause")
+
+    @app.get("/test/rate-limited")
+    def rate_limited(wait: float | None = None) -> None:
+        raise ProviderRateLimited("The AI service is busy.", wait)
 
     return TestClient(app)
 
@@ -55,6 +61,20 @@ def test_wrong_method(client: TestClient):
     response = client.get("/test/validate")
     assert_error(response, 405, "method_not_allowed")
     assert response.headers["Allow"] == "POST"
+
+
+def test_rate_limit_says_when_to_try_again(client: TestClient):
+    response = client.get("/test/rate-limited?wait=7.2")
+    error = assert_error(response, 503, "provider_rate_limited")
+    assert error["details"] == {"retry_after_seconds": 8}
+    assert response.headers["Retry-After"] == "8"
+
+
+def test_rate_limit_with_unknown_wait_has_no_header(client: TestClient):
+    response = client.get("/test/rate-limited")
+    error = assert_error(response, 503, "provider_rate_limited")
+    assert error["details"] == {"retry_after_seconds": None}
+    assert "Retry-After" not in response.headers
 
 
 def test_unexpected_failure_hides_the_cause_but_logs_it(client: TestClient, log_stream: io.StringIO):

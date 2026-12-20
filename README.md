@@ -37,3 +37,14 @@ To run the backend tests, use `uv run pytest` in `backend/`.
 - Logs are JSON lines. Every response has an `X-Request-ID` header, and the same ID is in the error body and the logs.
 - Unexpected errors are caught in our own middleware. FastAPI's handler for them runs outside all middleware, so its responses would have no request ID.
 - The Vite dev server passes API requests to the backend, so the browser sees one origin and no CORS setup is needed.
+
+**Phase 1**
+
+- Answers come from `gemini-3.5-flash-lite`, not the larger `gemini-3.8-flash`, which allowed only 20 free requests a day and was often overloaded. Measurements are in D2.
+- The Gemini time limit covers the whole question, not each call, so three slow calls in a row can't add up to minutes.
+- A daily limit and a per-minute limit are both HTTP 429. Only the per-minute one is retried, because waiting can't fix the other.
+- Passing Gemini a plain list of texts returns one combined vector with no error, so the code checks that it gets one vector per text.
+
+**For the production section**
+
+- There is no login, because the app is local and single-user. Before putting it online: add login through an existing identity provider, give every item, chunk and message an owner and filter every query by it, including the vector search, and add rate limits per user.

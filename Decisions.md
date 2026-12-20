@@ -52,11 +52,12 @@ Records what we chose, why, and what we gave up. Requirement IDs such as ING-4 r
 | Use | Model | Notes |
 |---|---|---|
 | Embeddings | `gemini-embedding-2` | 768 dimensions, one of Google's recommended sizes and a quarter of the default 3,072 |
-| Answers | `gemini-3.8-flash` | Has a free tier, and no shutdown date is announced |
+| Answers | `gemini-3.5-flash-lite` | Fast and reliable on the free tier (see below) |
 
 **Alternatives considered**
 
 - **OpenAI:** would work equally well, but we have no API key.
+- **`gemini-3.8-flash` for answers:** our first choice, and a stronger model. On 2026-12-21 the free tier allowed only 20 requests a day. With the same short prompt, all 6 calls in our last test took over 30 seconds or were refused as overloaded, while `gemini-3.5-flash-lite` answered all 6 in 0.9 to 4.2 seconds.
 - **Local embeddings with a hosted LLM:** saved content wouldn't be sent out for embedding, but reviewers would have to download a model, and retrieved chunks would still go to the LLM.
 
 **Why:** One API key covers both uses, and both models have a free tier, so a reviewer can run the app without paying.
@@ -64,12 +65,14 @@ Records what we chose, why, and what we gave up. Requirement IDs such as ING-4 r
 **Tradeoffs**
 
 - **Privacy:** Google uses free-tier content to improve its products. This is acceptable for a demo, but the README must say so. Production would use the paid tier, which doesn't do this.
+- **Smaller answer model:** answers to harder questions may be weaker than with `gemini-3.8-flash`. The evaluation will show whether that matters. With billing turned on, switching back only means changing `ANSWER_MODEL`.
 - **Rate limits:** Google doesn't publish free-tier limits for these models. We retry within a fixed time when rate limited, then return a clear error (D18).
 
 **Implementation notes**
 
 - Model names and the API key come from environment variables (NFR-5), and all Gemini calls sit in one module.
 - `gemini-embedding-2` expects a different text prefix for questions and for documents. It doesn't support the older `task_type` setting.
+- Each text must be sent as its own `Content`. A plain list of strings returns one combined vector, with no error.
 - The embedding model name is stored with each chunk. Vectors from different models can't be compared, so changing the model means re-embedding everything.
 
 Checked on 2026-12-20 against Google's [embeddings](https://aistudio.google.com/docs/embeddings), [pricing](https://aistudio.google.com/docs/pricing), [rate limits](https://aistudio.google.com/docs/rate-limits) and [deprecations](https://aistudio.google.com/docs/deprecations) pages.
@@ -399,6 +402,7 @@ The original HTML stays on the server and is never returned by the API. For a no
 | Invalid key or unknown model | No | Which setting to check | `provider_error` |
 | Response is cut off or isn't valid JSON | Once | The AI service gave an unusable answer, try again | `provider_error` |
 | Gemini's safety filter blocks the request | No | The AI service wouldn't process this content | `provider_error` |
+| Gemini rejects the request for any other reason | No | The AI service couldn't process this request | `provider_error` |
 
 **How long we retry.** These are starting values:
 
@@ -409,7 +413,7 @@ The original HTML stays on the server and is never returned by the API. For a no
 | Total time allowed | 45 seconds | 3 minutes |
 | Why | Someone is waiting | It runs in the background, so it can be more patient |
 
-Waits get longer after each attempt and include a small random delay, so that several items don't all retry together. If the suggested wait doesn't fit in the time left, we stop straight away. The limit for each attempt stops one stuck call from using all the time, and will be adjusted after phase 1 shows how long real calls take.
+Waits get longer after each attempt and include a small random delay, so that several items don't all retry together. If the suggested wait doesn't fit in the time left, we stop straight away. The limit for each attempt stops one stuck call from using all the time. In phase 1, embedding calls took about half a second and answers up to 4.4 seconds.
 
 **What keeps working when Gemini doesn't:** the saved items, their full text and the chat history, because none of them need Gemini. The user's question stays in the input box, and failed items keep their reason and a retry button.
 
@@ -423,7 +427,7 @@ Waits get longer after each attempt and include a small random delay, so that se
   "event": "ai_call",
   "request_id": "b7f3c1d2",
   "operation": "answer",
-  "model": "gemini-3.8-flash",
+  "model": "gemini-3.5-flash-lite",
   "attempt": 1,
   "duration_ms": 840,
   "outcome": "rate_limited",
@@ -435,7 +439,7 @@ Waits get longer after each attempt and include a small random delay, so that se
 }
 ```
 
-`operation` is `embed_document`, `embed_question`, `rewrite` or `answer`. Background work also logs the `item_id`.
+`operation` is `embed_document`, `embed_question`, `rewrite` or `answer`. Background work also logs the `item_id`. Thinking counts as output tokens, and embedding calls have no token counts because Gemini doesn't report them.
 
 **One summary line for every question.** Some AI failures raise no error, so this line records what is needed to spot them: the rewritten question, the IDs and scores of the retrieved chunks, whether it was answered, the reason if not, how many invalid citations were removed, and the time taken by each step.
 
@@ -463,7 +467,7 @@ Never logged: API keys, full prompts or full saved content. Chunk IDs are enough
 
 **When to change it:** In production, send the same data to a monitoring tool. Alert on failure rate, slow answers, token use and a rising share of unanswered questions.
 
-**To verify in phase 1:** how Gemini reports per-minute limits, daily limits and suggested waits, and that its Python library isn't also retrying on its own.
+**Checked in phase 1:** a real daily limit error names its limit (`quotaId`) with `PerDay` in it and gives a wait in seconds. We didn't see a per-minute limit error, so any other rate limit is treated as temporary. Google's Python library doesn't retry unless it's asked to.
 
 ## Open
 

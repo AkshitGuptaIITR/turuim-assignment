@@ -37,3 +37,6 @@ def configure_logging() -> None:
         logger.propagate = True
     # RequestContextMiddleware logs each request, with its ID and duration.
     logging.getLogger("uvicorn.access").disabled = True
+    # gemini.py logs each Gemini call, so these lines would only repeat it.
+    for name in ("httpx2", "google_genai"):
+        logging.getLogger(name).setLevel(logging.WARNING)

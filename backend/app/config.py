@@ -1,6 +1,7 @@
 """Limits, model names, tuning values and secrets."""
 
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 
 from pydantic import Field, SecretStr, ValidationError
@@ -8,11 +9,29 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
+EMBEDDING_DIMENSIONS = 768
+EMBEDDING_BATCH_SIZE = 50
+
+
+@dataclass(frozen=True)
+class CallLimits:
+    """How long to keep trying Gemini (D18)."""
+
+    max_retries: int
+    attempt_seconds: float
+    total_seconds: float
+
+
+QUESTION_LIMITS = CallLimits(max_retries=2, attempt_seconds=15, total_seconds=45)
+INGESTION_LIMITS = CallLimits(max_retries=4, attempt_seconds=30, total_seconds=180)
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=PROJECT_ROOT / ".env", extra="ignore")
 
     gemini_api_key: SecretStr = Field(min_length=1)
+    embedding_model: str = Field("gemini-embedding-2", min_length=1)
+    answer_model: str = Field("gemini-3.5-flash-lite", min_length=1)
 
 
 def load_settings() -> Settings:

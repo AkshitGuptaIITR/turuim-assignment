@@ -1,4 +1,6 @@
-"""The single error format used by every endpoint (see API.md)."""
+"""Our error types, and the single error format used by every endpoint (see API.md)."""
+
+import math
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -6,6 +8,39 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
 
 from app.logging_setup import request_id_var
+
+
+class AppError(Exception):
+    """A failure we expect. Its message is safe to show to the user."""
+
+    status: int
+    code: str
+
+    def __init__(self, message: str, details: dict | None = None, headers: dict[str, str] | None = None) -> None:
+        super().__init__(message)
+        self.message = message
+        self.details = details
+        self.headers = headers
+
+
+class ProviderError(AppError):
+    status = 502
+    code = "provider_error"
+
+
+class ProviderTimeout(AppError):
+    status = 504
+    code = "provider_timeout"
+
+
+class ProviderRateLimited(AppError):
+    status = 503
+    code = "provider_rate_limited"
+
+    def __init__(self, message: str, retry_after: float | None) -> None:
+        seconds = math.ceil(retry_after) if retry_after else None
+        headers = {"Retry-After": str(seconds)} if seconds else None
+        super().__init__(message, {"retry_after_seconds": seconds}, headers)
 
 
 def error_response(
@@ -21,6 +56,10 @@ def error_response(
 
 def internal_error_response() -> JSONResponse:
     return error_response(500, "internal_error", "Something went wrong on our side. Please try again.")
+
+
+async def handle_app_error(request: Request, error: AppError) -> JSONResponse:
+    return error_response(error.status, error.code, error.message, error.details, error.headers)
 
 
 async def handle_validation_error(request: Request, error: RequestValidationError) -> JSONResponse:
@@ -48,5 +87,6 @@ async def handle_http_exception(request: Request, error: HTTPException) -> JSONR
 
 def register_error_handlers(app: FastAPI) -> None:
     # Unexpected failures are handled by RequestContextMiddleware.
+    app.add_exception_handler(AppError, handle_app_error)
     app.add_exception_handler(RequestValidationError, handle_validation_error)
     app.add_exception_handler(HTTPException, handle_http_exception)

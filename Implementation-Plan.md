@@ -44,7 +44,7 @@ Don't start the next phase until all of these are done:
 
 | Where | Libraries |
 |---|---|
-| Backend | fastapi, uvicorn, pydantic-settings, httpx, numpy, trafilatura, google-genai |
+| Backend | fastapi, uvicorn, pydantic-settings, httpx2, numpy, trafilatura, google-genai |
 | Backend tests | pytest |
 | Frontend | react, typescript, vite, tailwindcss |
 | Frontend tests | vitest |
@@ -133,16 +133,16 @@ Covers NFR-1, NFR-5 and API-4.
 
 Covers RAG-2, NFR-7 and NFR-8. **Needs from you:** a Gemini API key in `.env`, named `GEMINI_API_KEY`.
 
-- [ ] First, confirm with a throwaway script that:
+- [x] First, confirm with a throwaway script that:
   - both models are available on your key's free tier
   - embedding several texts in one call returns a separate 768-number vector for each
   - the answer model can return structured JSON
   - we can tell per-minute limits, daily limits and suggested waits apart, and Gemini's library isn't also retrying
 - [ ] Write down the rate limits shown in your AI Studio dashboard
-- [ ] Build the Gemini module: question and document prefixes, batching and timeouts
-- [ ] Add the retry rules from D18, with separate limits for questions and for saving items
-- [ ] Log one line for every call attempt, with token use and outcome
-- [ ] Turn Gemini failures into our own error types, so no other module depends on Gemini's
+- [x] Build the Gemini module: question and document prefixes, batching and timeouts
+- [x] Add the retry rules from D18, with separate limits for questions and for saving items
+- [x] Log one line for every call attempt, with token use and outcome
+- [x] Turn Gemini failures into our own error types, so no other module depends on Gemini's
 
 **Tests, using a fake Gemini:** the right prefix is used for each kind of text; every row of the failure table in D18 behaves as described; retries stop at the time limit; the key and full text never appear in logs.
 
