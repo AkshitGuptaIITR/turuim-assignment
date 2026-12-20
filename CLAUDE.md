@@ -78,4 +78,15 @@ Finish the **[Brief]** requirements end to end first, then the RAG evaluation, t
 
 ## Commands
 
-None yet. Add the real install, run, test and evaluation commands here as they are created.
+The backend uses [uv](https://docs.astral.sh/uv/). Add packages with `uv add`, or `uv add --dev` for test packages, and commit `uv.lock`. Don't use pip.
+
+| Where | Task | Command |
+|---|---|---|
+| `backend/` | Install | `uv sync` |
+| `backend/` | Run on port 8000 | `uv run uvicorn app.main:create_app --factory --reload` |
+| `backend/` | Test | `uv run pytest` |
+| `frontend/` | Install | `npm install` |
+| `frontend/` | Run on port 5173 | `npm run dev` |
+| `frontend/` | Type check and build | `npm run build` |
+
+Add the evaluation command here when it exists.

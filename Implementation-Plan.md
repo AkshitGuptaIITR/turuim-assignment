@@ -59,7 +59,8 @@ backend/
     main.py                 Creates the app, startup recovery
     config.py               Limits, model names, tuning values
     errors.py               Error types and the single error format
-    logging_setup.py        Structured logs with request IDs
+    logging_setup.py        Structured JSON logs
+    middleware.py           Request IDs, request logs, unexpected failures
     schemas.py              Request and response models
     gemini.py               All Gemini calls, retries and timeouts
     routes/
@@ -88,7 +89,9 @@ backend/
     questions.json
     run.py
   tests/
-  requirements.txt
+  pyproject.toml            Direct dependencies
+  uv.lock                   Exact version of every package
+  .python-version
 frontend/
   src/
     api/                    API calls and response types
@@ -116,11 +119,11 @@ README.md
 
 Covers NFR-1, NFR-5 and API-4.
 
-- [ ] Create the backend and frontend projects, `.gitignore` and `.env.example`
-- [ ] Load settings from one configuration module, and stop with a clear message if the Gemini key is missing
-- [ ] Add structured logging with a request ID
-- [ ] Add the single error format, replacing FastAPI's default for validation errors
-- [ ] Have the Vite dev server pass API requests to the backend, so no CORS setup is needed
+- [x] Create the backend and frontend projects, `.gitignore` and `.env.example`
+- [x] Load settings from one configuration module, and stop with a clear message if the Gemini key is missing
+- [x] Add structured logging with a request ID
+- [x] Add the single error format, replacing FastAPI's default for validation errors
+- [x] Have the Vite dev server pass API requests to the backend, so no CORS setup is needed
 
 **Tests:** invalid input, an unknown route, a wrong method and an unexpected failure all use the same error format.
 
