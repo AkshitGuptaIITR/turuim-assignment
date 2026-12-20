@@ -32,8 +32,9 @@ CREATE TABLE IF NOT EXISTS chunks (
     UNIQUE (item_id, position)
 );
 
+-- AUTOINCREMENT, because a tab can still show cleared messages, so their IDs must not be used again.
 CREATE TABLE IF NOT EXISTS messages (
-    id INTEGER PRIMARY KEY,
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
     question TEXT NOT NULL,
     answered INTEGER NOT NULL CHECK (answered IN (0, 1)),
     answer TEXT NOT NULL,

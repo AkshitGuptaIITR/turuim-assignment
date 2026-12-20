@@ -281,9 +281,9 @@ Covers EVAL-1 to EVAL-3.
 
 Covers UI-10 and UI-11. Build chat history first.
 
-- [ ] Build `GET /messages` and `DELETE /messages`, and show the saved chat when the app opens
-- [ ] Ask for confirmation before clearing the chat
-- [ ] Build a view for the full text, using `GET /items/{id}` from phase 3, which also opens from a citation
+- [x] Build `GET /messages` and `DELETE /messages`, and show the saved chat when the app opens
+- [x] Ask for confirmation before clearing the chat
+- [x] Build a view for the full text, using `GET /items/{id}` from phase 3, which also opens from a citation
 
 **Tests:** messages keep their order and sources; clearing the chat keeps saved items.
 

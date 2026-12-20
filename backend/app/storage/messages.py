@@ -42,3 +42,23 @@ class MessageStore:
                 (question, answered, answer, sources_json, created_at),
             )
         return Message(cursor.lastrowid, question, answered, answer, sources, created_at)
+
+    def list_all(self) -> list[Message]:
+        """Oldest first."""
+        with self._database.connect() as connection:
+            rows = connection.execute("SELECT * FROM messages ORDER BY id").fetchall()
+        return [
+            Message(
+                id=row["id"],
+                question=row["question"],
+                answered=bool(row["answered"]),
+                answer=row["answer"],
+                sources=[Source(**source) for source in json.loads(row["sources"])],
+                created_at=row["created_at"],
+            )
+            for row in rows
+        ]
+
+    def delete_all(self) -> None:
+        with self._database.transaction() as connection:
+            connection.execute("DELETE FROM messages")

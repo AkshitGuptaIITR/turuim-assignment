@@ -1,5 +1,9 @@
+import { useCallback, useState } from 'react'
+import ClearChatButton from './components/ClearChatButton'
 import Conversation from './components/Conversation'
+import ItemDialog, { type OpenedItem } from './components/ItemDialog'
 import ItemList from './components/ItemList'
+import LoadError from './components/LoadError'
 import QuestionForm from './components/QuestionForm'
 import SaveForm from './components/SaveForm'
 import { useChat } from './hooks/useChat'
@@ -8,8 +12,14 @@ import { useLiveUpdates } from './hooks/useLiveUpdates'
 
 export default function App() {
   const { items, loadError, load, update, save, retry } = useItems()
-  const { connected } = useLiveUpdates(load, update)
-  const { messages, ask } = useChat()
+  const chat = useChat()
+  const loadChat = chat.load
+  const reload = useCallback(() => {
+    void load()
+    void loadChat()
+  }, [load, loadChat])
+  const { connected } = useLiveUpdates(reload, update)
+  const [opened, setOpened] = useState<OpenedItem | null>(null)
   const processing = items?.filter((item) => item.status === 'processing').length ?? 0
 
   return (
@@ -33,8 +43,11 @@ export default function App() {
               {processing === 1 ? 'it' : 'them'} yet.
             </p>
           )}
-          <QuestionForm onAsk={ask} />
-          <Conversation messages={messages} />
+          <QuestionForm onAsk={chat.ask} />
+          {chat.loadError && <LoadError message={chat.loadError} onReload={() => void chat.load()} />}
+          {!chat.loaded && !chat.loadError && <p className="text-slate-600">Loading…</p>}
+          {chat.messages.length > 0 && <ClearChatButton onClear={chat.clear} />}
+          {(chat.loaded || chat.messages.length > 0) && <Conversation messages={chat.messages} onOpen={setOpened} />}
         </section>
         <section aria-labelledby="items-heading" className="min-w-0 space-y-3">
           <h2 id="items-heading" className="heading">
@@ -45,9 +58,16 @@ export default function App() {
               Live updates are paused. Reconnecting…
             </p>
           )}
-          <ItemList items={items} loadError={loadError} onReload={() => void load()} onRetry={retry} />
+          <ItemList
+            items={items}
+            loadError={loadError}
+            onReload={() => void load()}
+            onRetry={retry}
+            onOpen={setOpened}
+          />
         </section>
       </div>
+      {opened && <ItemDialog opened={opened} onClose={() => setOpened(null)} />}
     </main>
   )
 }

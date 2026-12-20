@@ -1,9 +1,12 @@
 import { useState } from 'react'
 import type { Source } from '../api/types'
+import type { OpenedItem } from './ItemDialog'
 
 const LONG_SNIPPET = 300
 
-export default function SourceCard({ id, source }: { id: string; source: Source }) {
+type Props = { id: string; source: Source; onOpen: (item: OpenedItem) => void }
+
+export default function SourceCard({ id, source, onOpen }: Props) {
   const [expanded, setExpanded] = useState(false)
   const isLong = source.snippet.length > LONG_SNIPPET
   const snippet = isLong && !expanded ? source.snippet.slice(0, LONG_SNIPPET).trimEnd() + '…' : source.snippet
@@ -22,11 +25,20 @@ export default function SourceCard({ id, source }: { id: string; source: Source 
         )}
       </p>
       <blockquote className="whitespace-pre-line wrap-anywhere text-slate-700">{snippet}</blockquote>
-      {isLong && (
-        <button type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)} className="link">
-          {expanded ? 'Show less' : 'Show more'}
+      <div className="flex gap-4">
+        {isLong && (
+          <button type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)} className="link">
+            {expanded ? 'Show less' : 'Show more'}
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={() => onOpen({ id: source.item_id, snippet: source.snippet })}
+          className="link"
+        >
+          Show in full text
         </button>
-      )}
+      </div>
     </li>
   )
 }

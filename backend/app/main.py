@@ -41,7 +41,8 @@ def create_app(
     app.state.items = item_store
     app.state.broadcaster = EventBroadcaster()
     app.state.ingestion = IngestionService(item_store, gemini, page_fetcher or PageFetcher(), app.state.broadcaster)
-    app.state.question_answering = QuestionAnsweringService(item_store, MessageStore(database), gemini)
+    app.state.messages = MessageStore(database)
+    app.state.question_answering = QuestionAnsweringService(item_store, app.state.messages, gemini)
     app.include_router(items.router)
     app.include_router(chat.router)
     app.include_router(events.router)

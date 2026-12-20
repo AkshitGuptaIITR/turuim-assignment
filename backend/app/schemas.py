@@ -121,3 +121,7 @@ class MessageResponse(BaseModel):
     answer: str
     sources: list[SourceResponse]
     created_at: str
+
+
+class MessageListResponse(BaseModel):
+    messages: list[MessageResponse]

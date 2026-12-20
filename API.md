@@ -179,7 +179,7 @@ If the saved content doesn't contain the answer, or nothing is saved yet, the re
 
 ### `DELETE /messages`
 
-**204:** Clears the chat history, so the next question starts fresh. Saved items are not affected.
+**204:** Clears the chat history, so the next question starts fresh. Saved items are not affected. Message IDs are not used again after clearing.
 
 ### `GET /events`
 

@@ -115,6 +115,14 @@ To run the tests, use `uv run pytest` in `backend/` and `npm test` in `frontend/
 - **Search speed** with 10,000 chunks on the development laptop: about 80 ms to load the embeddings and 3 ms to search them.
 - **Limits:** 22 questions is a small set. The minimum score and the instructions were tuned on the same questions they're tested on, so new questions may do worse. Answers also vary a little between runs. In three of four runs, Gemini replaced the € sign with a space in one answer, while the source snippet showed it correctly.
 
+**Phase 10**
+
+- The chat history is saved in SQLite, so it survives a restart and can be read while Gemini is unavailable. A test restarts the app and checks that loading the history makes no Gemini call.
+- The history reloads together with the item list whenever the live connection opens. After the backend restarts, the page catches up without a refresh.
+- Clearing the chat asks for confirmation first, and the question says that saved items stay. Message IDs aren't used again after clearing, because another open tab may still show the old messages.
+- The full text opens in the browser's own `<dialog>`, which keeps the focus inside, closes with Escape and returns the focus afterwards. Opened from a source, it highlights the cited part and scrolls to it. This always works, because chunks are exact slices of the saved text.
+- Checked in a real browser: two questions asked, the backend restarted, the page refreshed, and both answers came back with their sources.
+
 **For the production section**
 
 - There is no login, because the app is local and single-user. Before putting it online: add login through an existing identity provider, give every item, chunk and message an owner and filter every query by it, including the vector search, and add rate limits per user.

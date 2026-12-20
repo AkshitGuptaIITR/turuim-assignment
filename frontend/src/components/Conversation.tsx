@@ -1,34 +1,34 @@
 import type { Message, Source } from '../api/types'
+import type { OpenedItem } from './ItemDialog'
 import SourceCard from './SourceCard'
 
-export default function Conversation({ messages }: { messages: Message[] }) {
+type Props = { messages: Message[]; onOpen: (item: OpenedItem) => void }
+
+export default function Conversation({ messages, onOpen }: Props) {
+  if (messages.length === 0) {
+    return <p className="text-slate-600">Answers come only from what you’ve saved, and show their sources.</p>
+  }
   return (
-    // Always on the page, so that screen readers announce the first answer too.
-    <div aria-live="polite">
-      {messages.length === 0 && (
-        <p className="text-slate-600">Answers come only from what you’ve saved, and show their sources.</p>
-      )}
-      <ol className="space-y-6">
-        {messages.toReversed().map((message) => (
-          <li key={message.id} className="space-y-3 rounded border border-slate-200 bg-white p-4">
-            <h3 className="font-medium wrap-anywhere">{message.question}</h3>
-            <p className={`whitespace-pre-line wrap-anywhere ${message.answered ? '' : 'text-slate-600'}`}>
-              <AnswerText message={message} />
-            </p>
-            {message.sources.length > 0 && (
-              <>
-                <h4 className="text-sm font-medium">Sources</h4>
-                <ol className="space-y-2">
-                  {message.sources.map((source) => (
-                    <SourceCard key={source.number} id={sourceId(message, source)} source={source} />
-                  ))}
-                </ol>
-              </>
-            )}
-          </li>
-        ))}
-      </ol>
-    </div>
+    <ol className="space-y-6">
+      {messages.toReversed().map((message) => (
+        <li key={message.id} className="space-y-3 rounded border border-slate-200 bg-white p-4">
+          <h3 className="font-medium wrap-anywhere">{message.question}</h3>
+          <p className={`whitespace-pre-line wrap-anywhere ${message.answered ? '' : 'text-slate-600'}`}>
+            <AnswerText message={message} />
+          </p>
+          {message.sources.length > 0 && (
+            <>
+              <h4 className="text-sm font-medium">Sources</h4>
+              <ol className="space-y-2">
+                {message.sources.map((source) => (
+                  <SourceCard key={source.number} id={sourceId(message, source)} source={source} onOpen={onOpen} />
+                ))}
+              </ol>
+            </>
+          )}
+        </li>
+      ))}
+    </ol>
   )
 }
 

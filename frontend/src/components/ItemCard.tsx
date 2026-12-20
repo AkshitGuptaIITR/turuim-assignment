@@ -1,6 +1,7 @@
 import type { Item } from '../api/types'
 import { useSubmit } from '../hooks/useSubmit'
 import ErrorMessage from './ErrorMessage'
+import type { OpenedItem } from './ItemDialog'
 
 const STATUS = {
   processing: { label: 'Processing…', style: 'bg-amber-100 text-amber-900' },
@@ -8,9 +9,9 @@ const STATUS = {
   failed: { label: 'Failed', style: 'bg-red-100 text-red-900' },
 }
 
-type Props = { item: Item; onRetry: (item: Item) => Promise<void> }
+type Props = { item: Item; onRetry: (item: Item) => Promise<void>; onOpen: (item: OpenedItem) => void }
 
-export default function ItemCard({ item, onRetry }: Props) {
+export default function ItemCard({ item, onRetry, onOpen }: Props) {
   const { pending, error, submit } = useSubmit()
   const { label, style } = STATUS[item.status]
   const name = item.title ?? item.url
@@ -34,6 +35,16 @@ export default function ItemCard({ item, onRetry }: Props) {
       </p>
       {item.title && link && <p className="text-sm">{link}</p>}
       {preview && <p className="line-clamp-3 text-sm wrap-anywhere text-slate-700">{preview}</p>}
+      {item.preview && (
+        <button
+          type="button"
+          aria-label={`Read full text of ${name}`}
+          onClick={() => onOpen({ id: item.id })}
+          className="link text-sm"
+        >
+          Read full text
+        </button>
+      )}
       {item.error && (
         <div className="space-y-2">
           <p className="text-sm text-red-700">{item.error.message}</p>

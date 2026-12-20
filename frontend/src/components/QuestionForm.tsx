@@ -6,13 +6,16 @@ type Props = { onAsk: (question: string) => Promise<void> }
 
 export default function QuestionForm({ onAsk }: Props) {
   const [question, setQuestion] = useState('')
+  const [answered, setAnswered] = useState(false)
   const { pending, error, submit, clearError } = useSubmit()
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault()
+    setAnswered(false)
     void submit(async () => {
       await onAsk(question)
       setQuestion('')
+      setAnswered(true)
     })
   }
 
@@ -41,6 +44,7 @@ export default function QuestionForm({ onAsk }: Props) {
       <ErrorMessage id="question-error" message={error} />
       <p role="status" className="text-slate-600">
         {pending && 'Searching your saved content…'}
+        {answered && <span className="sr-only">The answer is below.</span>}
       </p>
     </form>
   )
