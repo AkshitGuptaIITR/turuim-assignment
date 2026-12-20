@@ -293,9 +293,9 @@ Covers UI-10 and UI-11. Build chat history first.
 
 Covers RAG-10.
 
-- [ ] Rewrite the question using the last 3 question-and-answer pairs
-- [ ] Skip the rewrite for the first question
-- [ ] Log the rewritten question and the time it took
+- [x] Rewrite the question using the last 3 question-and-answer pairs
+- [x] Skip the rewrite for the first question
+- [x] Log the rewritten question and the time it took
 
 **Tests:** only the last 3 pairs are sent; history never appears in the answer prompt; a failed rewrite returns a Gemini error instead of a poor answer.
 

@@ -181,12 +181,14 @@ def print_min_scores(results: list[Retrieval]) -> None:
         print(f"  {min_score:>7.2f} {kept:>20}/{len(answerable)} {stopped:>17}/{len(unanswerable)} {sent:>23.1f}")
 
 
-async def print_answers(service: QuestionAnsweringService, results: list[Retrieval]) -> None:
-    """Runs the same service as POST /query, and checks each answer for the expected facts and sources."""
+async def print_answers(service: QuestionAnsweringService, messages: MessageStore, results: list[Retrieval]) -> None:
+    """Runs the same service as POST /query, and checks each answer for the expected facts and sources.
+    Each question starts a new chat, so that it isn't read as a follow-up to the one before."""
     titles = {name: text.splitlines()[0] for name, text in load_documents().items()}
     correct: dict[str, list[bool]] = {}
     for result in results:
         question = result.question
+        messages.delete_all()
         try:
             message = await service.answer(question.text)
         except AppError as error:
@@ -274,7 +276,8 @@ async def evaluate(gemini: Gemini, folder: Path, speed_chunks: int = 10_000) -> 
     print_min_scores(results)
 
     print(f"\nFull answers with {CHUNK_TOKENS} tokens and a minimum score of {MIN_SCORE}")
-    await print_answers(QuestionAnsweringService(items, MessageStore(database), gemini), results)
+    messages = MessageStore(database)
+    await print_answers(QuestionAnsweringService(items, messages, gemini), messages, results)
 
     print(f"\nSearch speed with {speed_chunks:,} chunks")
     print_search_speed(Database(folder / "speed.db"), speed_chunks)

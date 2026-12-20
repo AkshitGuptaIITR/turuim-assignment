@@ -33,6 +33,8 @@ MIN_SCORE = 0.58
 
 EMBEDDING_DIMENSIONS = 768
 EMBEDDING_BATCH_SIZE = 50
+# How many earlier question-and-answer pairs are used to understand a follow-up question (D14).
+REWRITE_HISTORY_PAIRS = 3
 
 
 @dataclass(frozen=True)

@@ -4,7 +4,7 @@ from fastapi.testclient import TestClient
 
 from app.config import Settings
 from app.main import create_app
-from app.rag.prompts import GeneratedAnswer
+from app.rag.prompts import GeneratedAnswer, RewrittenQuestion
 from fakes import FakeModels, answer
 
 
@@ -13,8 +13,9 @@ def client(app: FastAPI) -> TestClient:
     return TestClient(app)
 
 
-def ask(client: TestClient, fake_gemini: FakeModels, question: str, text: str = "One file [1].") -> dict:
-    fake_gemini.outcomes = [None, answer(parsed=GeneratedAnswer(answered=True, answer=text))]
+def ask(client: TestClient, fake_gemini: FakeModels, question: str, text: str = "One file [1].", follow_up=False) -> dict:
+    rewrite = [answer(parsed=RewrittenQuestion(question=question))] if follow_up else []
+    fake_gemini.outcomes = [*rewrite, None, answer(parsed=GeneratedAnswer(answered=True, answer=text))]
     return client.post("/query", json={"question": question}).json()
 
 
@@ -33,7 +34,7 @@ def test_history_keeps_its_order_and_sources_after_a_restart(
 ):
     client.post("/ingest", json={"type": "note", "content": "SQLite uses one file. Zoë said so."})
     first = ask(client, fake_gemini, "What is SQLite?")
-    second = ask(client, fake_gemini, "Who said so?", "No source.")
+    second = ask(client, fake_gemini, "Who said so?", "No source.", follow_up=True)
     assert (len(first["sources"]), second["answered"]) == (1, False)
 
     fake_gemini.calls.clear()

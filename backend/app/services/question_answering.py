@@ -3,12 +3,19 @@
 import asyncio
 import logging
 
-from app.config import MAX_RETRIEVED_CHUNKS, MIN_SCORE, QUESTION_LIMITS
-from app.errors import AppError
+from app.config import MAX_RETRIEVED_CHUNKS, MIN_SCORE, QUESTION_LIMITS, REWRITE_HISTORY_PAIRS
+from app.errors import AppError, ProviderError
 from app.gemini import Gemini, TimeBudget
 from app.logging_setup import record_duration
 from app.rag.citations import check_citations
-from app.rag.prompts import ANSWER_INSTRUCTIONS, GeneratedAnswer, build_answer_prompt
+from app.rag.prompts import (
+    ANSWER_INSTRUCTIONS,
+    REWRITE_INSTRUCTIONS,
+    GeneratedAnswer,
+    RewrittenQuestion,
+    build_answer_prompt,
+    build_rewrite_prompt,
+)
 from app.rag.retrieval import Match, find_closest
 from app.storage.items import ItemStore
 from app.storage.messages import Message, MessageStore, Source
@@ -50,6 +57,8 @@ class QuestionAnsweringService:
             summary["outcome"] = "nothing_saved"
             return NOTHING_SAVED, []
 
+        # From here on, only the rewritten question is used. The history never reaches the answer prompt (D14).
+        question = await self._rewrite(question, budget, summary)
         with record_duration(summary, "embedding_ms"):
             question_embedding = await self._gemini.embed_question(question, budget)
         with record_duration(summary, "search_ms"):
@@ -80,6 +89,22 @@ class QuestionAnsweringService:
 
         summary["outcome"] = "answered"
         return checked.text, [_to_source(new, matches[old - 1]) for new, old in enumerate(checked.cited, 1)]
+
+    async def _rewrite(self, question: str, budget: TimeBudget, summary: dict) -> str:
+        """Makes a follow-up question stand alone. A failure raises a Gemini error, because searching with
+        a question that refers to something unknown would retrieve the wrong content."""
+        history = await asyncio.to_thread(self._messages.latest, REWRITE_HISTORY_PAIRS)
+        summary["history_pairs"] = len(history)
+        if not history:
+            return question
+
+        prompt = build_rewrite_prompt(question, history)
+        with record_duration(summary, "rewrite_ms"):
+            rewritten = await self._gemini.generate("rewrite", REWRITE_INSTRUCTIONS, prompt, RewrittenQuestion, budget)
+        if not rewritten.question.strip():
+            raise ProviderError("The AI service gave an unusable answer. Please try again.")
+        summary["search_question"] = rewritten.question.strip()
+        return summary["search_question"]
 
 
 def _to_source(number: int, match: Match) -> Source:

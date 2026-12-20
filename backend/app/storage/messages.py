@@ -47,18 +47,27 @@ class MessageStore:
         """Oldest first."""
         with self._database.connect() as connection:
             rows = connection.execute("SELECT * FROM messages ORDER BY id").fetchall()
-        return [
-            Message(
-                id=row["id"],
-                question=row["question"],
-                answered=bool(row["answered"]),
-                answer=row["answer"],
-                sources=[Source(**source) for source in json.loads(row["sources"])],
-                created_at=row["created_at"],
-            )
-            for row in rows
-        ]
+        return [_to_message(row) for row in rows]
+
+    def latest(self, count: int) -> list[Message]:
+        """The last `count` messages, oldest first."""
+        with self._database.connect() as connection:
+            rows = connection.execute(
+                "SELECT * FROM (SELECT * FROM messages ORDER BY id DESC LIMIT ?) ORDER BY id", (count,)
+            ).fetchall()
+        return [_to_message(row) for row in rows]
 
     def delete_all(self) -> None:
         with self._database.transaction() as connection:
             connection.execute("DELETE FROM messages")
+
+
+def _to_message(row) -> Message:
+    return Message(
+        id=row["id"],
+        question=row["question"],
+        answered=bool(row["answered"]),
+        answer=row["answer"],
+        sources=[Source(**source) for source in json.loads(row["sources"])],
+        created_at=row["created_at"],
+    )

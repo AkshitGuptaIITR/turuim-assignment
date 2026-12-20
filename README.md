@@ -123,6 +123,20 @@ To run the tests, use `uv run pytest` in `backend/` and `npm test` in `frontend/
 - The full text opens in the browser's own `<dialog>`, which keeps the focus inside, closes with Escape and returns the focus afterwards. Opened from a source, it highlights the cited part and scrolls to it. This always works, because chunks are exact slices of the saved text.
 - Checked in a real browser: two questions asked, the backend restarted, the page refreshed, and both answers came back with their sources.
 
+**Phase 11**
+
+- A follow-up such as "can I cancel it?" means nothing to a search on its own. So Gemini first rewrites it into a question that stands alone, using the last 3 questions and answers, and only that question is used to search and to answer. The chat history never reaches the answer prompt, so an earlier mistake can't be repeated as a fact.
+- The first question, and the first one after clearing the chat, skips the rewrite. When nothing is saved, no Gemini call is made at all.
+- If the rewrite fails or comes back empty, the user gets a Gemini error. Searching with the unrewritten question would quietly find the wrong content.
+- The summary log line shows the question that was searched and how long the rewrite took, so a poor rewrite can be spotted.
+- **Checked with real Gemini** on the evaluation documents, in one conversation of 8 questions:
+  - Follow-ups were rewritten correctly. "Can I cancel it for free?" became "Can I cancel my stay at Casa do Mirante for free?", and was answered from the trip note.
+  - Two changes of topic, to the bike and then to standup, weren't mixed up with the earlier questions.
+  - "Who decided to move it?" was rewritten to mention standup, and declined, because the note doesn't say.
+  - Each rewrite took 0.6 to 2.0 seconds.
+- **Cost:** every question after the first needs one more Gemini call, even when it already stands alone, because only the model can tell.
+- The evaluation now clears the chat before each question, so its questions aren't read as follow-ups. Its retrieval results were the same as in phase 9. In this run, all 22 answers were correct, including the "orders lost" question that was answered in earlier runs. Answers vary between runs.
+
 **For the production section**
 
 - There is no login, because the app is local and single-user. Before putting it online: add login through an existing identity provider, give every item, chunk and message an owner and filter every query by it, including the vector search, and add rate limits per user.
