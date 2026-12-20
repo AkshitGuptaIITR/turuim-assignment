@@ -305,12 +305,12 @@ Covers RAG-10.
 
 Covers NFR-2, NFR-3 and NFR-6.
 
-- [ ] Turn the notes from each phase into the README: setup, architecture, tradeoffs, scale limits, production changes and evaluation results
-- [ ] State that the Gemini free tier uses submitted content to improve Google's products
-- [ ] Show how to trace one failed question through the logs
-- [ ] Read all the code once from start to finish, looking for large files, repeated logic, unclear names and unused code
-- [ ] Check that no keys or database files are in git, including its history
-- [ ] Clone into a new folder and follow only the README
+- [x] Turn the notes from each phase into the README: setup, architecture, tradeoffs, scale limits, production changes and evaluation results
+- [x] State that the Gemini free tier uses submitted content to improve Google's products
+- [x] Show how to trace one failed question through the logs
+- [x] Read all the code once from start to finish, looking for large files, repeated logic, unclear names and unused code
+- [x] Check that no keys or database files are in git, including its history
+- [x] Clone into a new folder and follow only the README
 
 **Check:** every item in the definition of done in `Requirements.md` passes.
 

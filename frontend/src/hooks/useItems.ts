@@ -1,29 +1,12 @@
-import { useCallback, useEffect, useState } from 'react'
-import { errorMessage, getItem, listItems, saveItem } from '../api/client'
+import { useCallback } from 'react'
+import { getItem, listItems, saveItem } from '../api/client'
 import type { Item, NewItem } from '../api/types'
 import { mergeItems } from './mergeItems'
+import { useLoadedList } from './useLoadedList'
 
 export function useItems() {
-  const [items, setItems] = useState<Item[]>([])
-  const [loaded, setLoaded] = useState(false)
-  const [loadError, setLoadError] = useState<string | null>(null)
-
-  const load = useCallback(async () => {
-    try {
-      const response = await listItems()
-      setItems((current) => mergeItems(current, response))
-      setLoaded(true)
-      setLoadError(null)
-    } catch (error) {
-      setLoadError(errorMessage(error))
-    }
-  }, [])
-
-  useEffect(() => {
-    void load()
-  }, [load])
-
-  const update = useCallback((item: Item) => setItems((current) => mergeItems(current, [item])), [])
+  const { list: items, loaded, loadError, load, add } = useLoadedList(listItems, mergeItems)
+  const update = useCallback((item: Item) => add([item]), [add])
 
   /** Throws if the item can't be saved, so that the form can show why. */
   async function save(newItem: NewItem) {

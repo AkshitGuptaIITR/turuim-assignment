@@ -26,6 +26,7 @@ Result = TypeVar("Result")
 Schema = TypeVar("Schema", bound=BaseModel)
 
 TIMEOUT_MESSAGE = "The AI service took too long to respond. Please try again."
+UNUSABLE_MESSAGE = "The AI service gave an unusable answer. Please try again."
 
 BLOCKED_FINISH_REASONS = {
     types.FinishReason.SAFETY,
@@ -196,7 +197,7 @@ class Gemini:
         if isinstance(error, (TimeoutError, httpx2.TimeoutException)):
             return timed_out
         if isinstance(error, UNUSABLE_ERRORS):
-            return Failure("unusable", ProviderError("The AI service gave an unusable answer. Please try again."), 1)
+            return Failure("unusable", ProviderError(UNUSABLE_MESSAGE), 1)
         if isinstance(error, BlockedResponse):
             return Failure("blocked", ProviderError("The AI service wouldn't process this content."))
         if not isinstance(error, APIError):

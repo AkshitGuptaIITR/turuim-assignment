@@ -109,12 +109,12 @@ The results go in the README as evidence for the chunking choice. Build this onl
 
 ## 5. README deliverables
 
-- [ ] Setup and run steps **[Added]**
-- [ ] Chunking approach and rationale **[Brief]**
-- [ ] Vector store choice and rationale **[Brief]**
-- [ ] What breaks at scale **[Brief]**
-- [ ] What would change for production **[Brief]**
-- [ ] Evaluation results **[Added]**
+- [x] Setup and run steps **[Added]**
+- [x] Chunking approach and rationale **[Brief]**
+- [x] Vector store choice and rationale **[Brief]**
+- [x] What breaks at scale **[Brief]**
+- [x] What would change for production **[Brief]**
+- [x] Evaluation results **[Added]**
 
 ## 6. Constraints and scope
 
@@ -144,10 +144,10 @@ Choices, reasoning and open questions are tracked in [Decisions.md](Decisions.md
 
 ## 8. Definition of done
 
-- [ ] All **[Brief]** requirements work end to end from a fresh clone, following only the README
-- [ ] A saved note and a saved URL can each be cited in an answer
-- [ ] An unanswerable question is declined
-- [ ] A bad URL shows a clear error in the UI and can be retried
-- [ ] While one item is processing, older items can be asked about, and opened unless the full text view was cut
-- [ ] Saved items and chat history are still there after a restart
-- [ ] Tests pass, and the evaluation results are in the README
+- [x] All **[Brief]** requirements work end to end from a fresh clone, following only the README
+- [x] A saved note and a saved URL can each be cited in an answer
+- [x] An unanswerable question is declined
+- [x] A bad URL shows a clear error in the UI and can be retried
+- [x] While one item is processing, older items can be asked about, and opened unless the full text view was cut
+- [x] Saved items and chat history are still there after a restart
+- [x] Tests pass, and the evaluation results are in the README

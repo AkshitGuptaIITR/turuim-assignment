@@ -5,7 +5,7 @@ import logging
 
 from app.config import MAX_RETRIEVED_CHUNKS, MIN_SCORE, QUESTION_LIMITS, REWRITE_HISTORY_PAIRS
 from app.errors import AppError, ProviderError
-from app.gemini import Gemini, TimeBudget
+from app.gemini import UNUSABLE_MESSAGE, Gemini, TimeBudget
 from app.logging_setup import record_duration
 from app.rag.citations import check_citations
 from app.rag.prompts import (
@@ -101,10 +101,11 @@ class QuestionAnsweringService:
         prompt = build_rewrite_prompt(question, history)
         with record_duration(summary, "rewrite_ms"):
             rewritten = await self._gemini.generate("rewrite", REWRITE_INSTRUCTIONS, prompt, RewrittenQuestion, budget)
-        if not rewritten.question.strip():
-            raise ProviderError("The AI service gave an unusable answer. Please try again.")
-        summary["search_question"] = rewritten.question.strip()
-        return summary["search_question"]
+        search_question = rewritten.question.strip()
+        if not search_question:
+            raise ProviderError(UNUSABLE_MESSAGE)
+        summary["search_question"] = search_question
+        return search_question
 
 
 def _to_source(number: int, match: Match) -> Source:

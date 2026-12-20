@@ -1,42 +1,24 @@
-import { useCallback, useEffect, useState } from 'react'
-import { askQuestion, clearMessages, errorMessage, listMessages } from '../api/client'
+import { askQuestion, clearMessages, listMessages } from '../api/client'
 import type { Message } from '../api/types'
+import { useLoadedList } from './useLoadedList'
 
 export function useChat() {
-  const [messages, setMessages] = useState<Message[]>([])
-  const [loaded, setLoaded] = useState(false)
-  const [loadError, setLoadError] = useState<string | null>(null)
-
-  const load = useCallback(async () => {
-    try {
-      const response = await listMessages()
-      setMessages((current) => addMessages(current, response))
-      setLoaded(true)
-      setLoadError(null)
-    } catch (error) {
-      setLoadError(errorMessage(error))
-    }
-  }, [])
-
-  useEffect(() => {
-    void load()
-  }, [load])
+  const { list: messages, setList, loaded, loadError, load, add } = useLoadedList(listMessages, addMessages)
 
   /** Throws if the question fails, so that the question box can show why. */
   async function ask(question: string) {
-    const message = await askQuestion(question)
-    setMessages((current) => addMessages(current, [message]))
+    add([await askQuestion(question)])
   }
 
   async function clear() {
     await clearMessages()
-    setMessages([])
+    setList([])
   }
 
   return { messages, loaded, loadError, load, ask, clear }
 }
 
-/** Oldest first. A question can be answered while the history is still loading, so neither replaces the other. */
+/** Oldest first. Messages never change, so a repeated one simply replaces itself. */
 function addMessages(current: Message[], incoming: Message[]): Message[] {
   const byId = new Map([...current, ...incoming].map((message) => [message.id, message]))
   return [...byId.values()].sort((a, b) => a.id - b.id)
