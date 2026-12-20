@@ -1,0 +1,17 @@
+Incident report: checkout outage on 4 March 2026
+
+On Wednesday 4 March, customers couldn't complete a purchase for 47 minutes, from 14:12 to 14:59. Browsing and search kept working. About 1,100 orders failed, and we estimate that roughly 700 of those customers came back later and bought anyway.
+
+The cause was a retry loop in the payment service that had no delay between attempts. The payment provider had a short slowdown at 14:10. Our service responded by sending each failed request again immediately, up to ten times. Every attempt held a database connection open while it waited, and within two minutes all 100 connections in the pool were in use.
+
+Once the pool was empty, requests that had nothing to do with payments also started to fail, including the one that loads the basket. This made the problem look like a database failure, and the first 20 minutes of the investigation went into the database itself, which was healthy.
+
+Timeline: at 14:12 the first customers saw an error. At 14:19 the support team reported the problem in the chat. No alert had fired. At 14:21 Priya started investigating and restarted the basket service, which helped for less than a minute. At 14:41 Jonas noticed that nearly all open connections belonged to the payment service. At 14:52 the retries were switched off with a configuration change, and at 14:59 the last waiting requests cleared and purchases worked again.
+
+Several things went well. The configuration change could be made without a new release, which saved at least 15 minutes. Support sent customers a clear message within ten minutes of the first report, and nobody was charged twice, because the payment provider recognises repeated requests.
+
+Several things went badly. We learned about the outage from customers and not from our own monitoring, seven minutes after it began. The error messages in the log said only that a connection wasn't available, without naming the service that was holding the connections. And the retry code had been copied from an older project without a review of its settings.
+
+We agreed on four actions. Retries now wait longer after each attempt, with a random extra delay, and stop after three attempts. The payment service has its own pool of 20 connections, so it can't use up everyone else's. A new alert fires when a connection pool is more than 80% full for one minute, and it pages the primary on-call engineer. Finally, log messages about connections now include the name of the service.
+
+All four actions were finished by 20 March. We tested them by slowing down a fake payment provider in the staging environment. Purchases became slower but didn't fail, and the new alert fired after 70 seconds.

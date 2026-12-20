@@ -1,0 +1,23 @@
+Moving the Lumen event store to Postgres
+
+Lumen records every action in the product as an event: a page opened, a filter changed, a report exported. For three years those events lived in a Cassandra cluster that two people knew how to run. This document explains why we moved them to Postgres, how we did it, and what we would do differently.
+
+The old cluster was chosen when we expected to grow to two billion events a month. We never came close. By the start of 2026 we were writing about 40 million events a month, which is well within what one ordinary database server can handle. Meanwhile the cluster needed constant attention. Repairs had to be scheduled by hand, and two upgrades had already failed halfway.
+
+The final push was operational rather than technical. When Marek left the company in January, only one engineer still understood the cluster, and she was spending a day each week keeping it healthy. We decided that we couldn't justify a specialised system that a single person could operate.
+
+We compared three options. Staying on Cassandra with a managed provider would have cost about €2,900 a month, and we would still have needed someone who understood its data model. ClickHouse was excellent for our reports, but it would have been one more unfamiliar system. Postgres was already running our accounts and billing data, and everyone on the team had used it.
+
+The new design is deliberately plain. Events go into one table that is partitioned by week. Each partition has an index on the workspace and the time, which covers almost every query the product makes. Properties that differ between event types are stored in a JSON column, and we don't index that column.
+
+Raw events are kept for 90 days. After that, a nightly job drops the oldest partition, which takes milliseconds, because dropping a partition doesn't scan its rows. Daily totals are calculated before the raw data is removed, and those totals are kept forever, so long-term charts still work.
+
+The migration took seven weeks. For the first two weeks we wrote each event to both systems and compared the counts every hour. The comparison found one real problem: events with a timestamp in the future, sent by devices with a wrong clock, were accepted by the old system but rejected by the new one. We now correct those timestamps when an event arrives.
+
+Reading moved over gradually, one workspace at a time, starting with our own. The largest customer moved last. We kept the old cluster running for 30 days after that, in case we needed to go back, and switched it off on 12 June.
+
+The results are good, with one exception. Monthly costs fell from €2,150 to €480, and the usual dashboard query went from 900 milliseconds to 210. The exception is the yearly export, which now takes 25 minutes instead of 8, because it reads many partitions one after another. Only four customers use it, so we run it at night and email them a link.
+
+If we did this again, we would set up the comparison between the two systems before writing any other code. It found the only serious bug, and it gave everyone the confidence to switch. We would also have started with a medium-sized customer instead of ourselves, because our own workspace is too small to show problems with slow queries.
+
+We plan to look at this decision again if writes pass 400 million events a month, or if customers begin to ask for reports that need to combine several event types at once. ClickHouse would be the first candidate.

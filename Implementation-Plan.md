@@ -265,15 +265,15 @@ Covers UI-8 and UI-9.
 
 Covers EVAL-1 to EVAL-3.
 
-- [ ] Write the sample documents and about 15 questions: direct, reworded, needing two sources, and unanswerable
-- [ ] Compare retrieval at 250, 500 and 1,000 tokens, saving embeddings so repeat runs use fewer calls
-- [ ] Choose the chunk size and minimum score from the results
-- [ ] Run full answers only with the chosen settings, to save the free-tier limit
-- [ ] Time the search over 10,000 made-up chunks, which needs no Gemini calls
+- [x] Write the sample documents and about 20 questions: direct, reworded, needing two sources, and unanswerable
+- [x] Compare retrieval at 250, 500 and 1,000 tokens, saving embeddings so repeat runs use fewer calls
+- [x] Choose the chunk size and minimum score from the results
+- [x] Run full answers only with the chosen settings, to save the free-tier limit
+- [x] Time the search over 10,000 made-up chunks, which needs no Gemini calls
 
 **Check:** one command prints the results. Read every wrong answer and note why it failed. Update D3, D4 and D5 with the measured values, even if they don't support our starting choices. If the chunk size changes, delete the development database and save the content again.
 
-**Limits to state in the README:** 15 questions is a small set, and the minimum score is tuned on the same questions it's tested on.
+**Limits to state in the README:** 22 questions is a small set, and the minimum score is tuned on the same questions it's tested on.
 
 **Longer review:** decide whether there is time for the full text view and phase 11. Chat history is needed either way.
 

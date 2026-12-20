@@ -28,8 +28,8 @@ CHUNK_OVERLAP_TOKENS = 50
 MAX_CONCURRENT_INGESTIONS = 2
 
 MAX_RETRIEVED_CHUNKS = 5
-# Temporary. The evaluation sets the real value (EVAL-2).
-MIN_SCORE = 0.6
+# From the evaluation: the weakest chunk that an answer needed scored 0.605. It depends on the embedding model.
+MIN_SCORE = 0.58
 
 EMBEDDING_DIMENSIONS = 768
 EMBEDDING_BATCH_SIZE = 50

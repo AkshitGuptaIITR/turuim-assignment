@@ -1,0 +1,19 @@
+On-call handbook
+
+This handbook explains what we expect from the engineer who is on call, and what that engineer can expect from everyone else. It applies to all product teams.
+
+A shift lasts one week and starts on Monday at 10:00, so that the handover happens while both people are at work. Every shift has a primary and a secondary engineer. New joiners take part after three months, and they begin with two weeks of shadowing, in which they receive every page but aren't responsible for it.
+
+The primary engineer must acknowledge a page within 10 minutes, at any time of day. Acknowledging means only that you have seen it and are looking at it. If the primary doesn't respond in time, the page goes automatically to the secondary, who has another 10 minutes. After that it goes to Tomás, the head of engineering, whose phone is always on.
+
+Your first job is to limit the damage, not to find the cause. Undo the last release, switch off a feature or add capacity if that helps customers sooner. Finding out why it happened can wait until the next working day.
+
+Give every incident a level. Level 1 means that customers can't buy, sign in or see their data. It needs a call with everyone involved, and an update to the status page every 30 minutes. Level 2 means that an important feature is broken but there is a way around it. Level 3 is everything else, and it can wait for office hours.
+
+Write down what you do, as you do it, in the incident channel. Short messages with the time are enough. They are the basis for the incident report, which is due within five working days for levels 1 and 2. Reports describe systems and decisions, and never blame a person.
+
+Being on call is paid. You receive €350 for a week, and an extra €60 for each page outside office hours. If you are woken between 23:00 and 06:00, start work later the next day. You don't need to ask for permission.
+
+You can swap shifts with anyone on the rota. Agree on it between yourselves, change the rota, and tell the channel. If you are ill, tell Tomás, and he will find a replacement. Don't look for one yourself.
+
+Good alerts are rare and useful. If a page didn't need a person to act, change or delete the alert during the same shift. A team that receives more than five pages in a week should put fixing the causes ahead of its planned work.

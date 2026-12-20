@@ -97,7 +97,7 @@ Asking a question with nothing saved, or one the content can't answer, is a norm
 
 ## 4. Standout feature: RAG evaluation
 
-**[Added]** One command runs a fixed set of about 15 questions over sample documents, some of them deliberately unanswerable. It reports:
+**[Added]** One command runs a fixed set of about 20 questions over sample documents, some of them deliberately unanswerable. It reports:
 
 | ID | Measure |
 |---|---|

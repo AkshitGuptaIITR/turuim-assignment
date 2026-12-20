@@ -65,7 +65,7 @@ Records what we chose, why, and what we gave up. Requirement IDs such as ING-4 r
 **Tradeoffs**
 
 - **Privacy:** Google uses free-tier content to improve its products. This is acceptable for a demo, but the README must say so. Production would use the paid tier, which doesn't do this.
-- **Smaller answer model:** answers to harder questions may be weaker than with `gemini-3.8-flash`. The evaluation will show whether that matters. With billing turned on, switching back only means changing `ANSWER_MODEL`.
+- **Smaller answer model:** answers to harder questions may be weaker than with `gemini-3.8-flash`. In the evaluation it answered all 16 answerable questions correctly, so this hasn't mattered so far. With billing turned on, switching back only means changing `ANSWER_MODEL`.
 - **Rate limits:** Google doesn't publish free-tier limits for these models. We retry within a fixed time when rate limited, then return a clear error (D18).
 
 **Implementation notes**
@@ -99,14 +99,14 @@ Checked on 2026-12-20 against Google's [embeddings](https://aistudio.google.com/
 
 **When to change it:** When there are hundreds of thousands of chunks, or many people searching at once. The likely next step is pgvector if the app uses Postgres, or Qdrant for larger workloads. Search code stays in its own module to keep that change contained.
 
-**To verify:** Time the search over about 10,000 chunks and put the measured result in the README.
+**Measured on 2026-12-21** with 10,000 chunks, on the development laptop: loading the embeddings from SQLite took about 80 ms, and finding the closest chunks took about 3 ms (medians of 30 searches). Loading takes nearly all of the time, so keeping the embeddings in memory would be the first improvement, long before a vector database is needed.
 
 ### D4. Chunking: recursive
 
 **Choice:** Split text at paragraphs first. If a paragraph is too long, split it at sentences, then at words as a last resort. Small neighbouring pieces are combined up to the size limit.
 
 - **Short notes** that fit within the limit stay whole as one chunk.
-- **Starting size:** about 500 tokens, with about 50 tokens of overlap. The evaluation will compare this with other sizes (EVAL-3).
+- **Size:** about 500 tokens, with about 50 tokens of overlap. Confirmed by the evaluation (see below).
 - **Page title:** included when embedding each chunk, so a chunk from the middle of an article still carries its topic.
 
 **Alternatives considered**
@@ -123,7 +123,17 @@ Checked on 2026-12-20 against Google's [embeddings](https://aistudio.google.com/
 
 **Tradeoff:** Chunk sizes vary, and an idea that spans several paragraphs can still be split. Overlap reduces this but stores some text twice.
 
-**When to change it:** If the evaluation shows that the right chunk is found but lacks enough context to answer, try parent-child next.
+**Measured on 2026-12-21** with 15 documents and 16 answerable questions (EVAL-1, EVAL-3):
+
+| Chunk size | Right chunk first | Everything needed in the top 3 | Everything needed in the top 5 | Characters sent to the LLM |
+|---|---|---|---|---|
+| 250 tokens | 13 of 16 | 15 of 16 | 16 of 16 | 3,722 |
+| **500 tokens** | 14 of 16 | 15 of 16 | 16 of 16 | 6,398 |
+| 1,000 tokens | 14 of 16 | 16 of 16 | 16 of 16 | 11,401 |
+
+All three sizes work, and a difference of one question is too small to mean much. We keep 500 as the middle: it gives the LLM more context than 250, and sends 44% less text than 1,000.
+
+**When to change it:** If the right chunk is found but lacks enough context to answer, try parent-child next.
 
 ### D5. Retrieval: top 5 chunks above a minimum score
 
@@ -142,7 +152,19 @@ If no chunk passes, skip the LLM call and say the saved content doesn't cover th
 
 **Tradeoff:** A minimum score that is too high rejects good questions, and one that is too low lets noise through. The right value also depends on the embedding model, so it must be set again if the model changes.
 
-**To verify:** Use the evaluation to set the minimum score and to check that 5 is a sensible limit (EVAL-1, EVAL-2).
+**Measured on 2026-12-21** with 16 answerable and 6 unanswerable questions (EVAL-2):
+
+| Minimum score | Answerable questions that keep everything needed | Unanswerable questions stopped |
+|---|---|---|
+| 0.55 | 16 of 16 | 1 of 6 |
+| **0.58** | 16 of 16 | 1 of 6 |
+| 0.60 | 16 of 16 | 2 of 6 |
+| 0.62 | 14 of 16 | 3 of 6 |
+| 0.70 | 10 of 16 | 5 of 6 |
+
+- **Minimum score: 0.58.** The weakest chunk that an answer needed scored 0.605, so 0.60 would leave almost no margin. Rejecting a good question is worse than an extra LLM call, because the LLM can still decline.
+- **No score separates the two groups.** The best match for one unanswerable question scored 0.754, higher than most correct ones, because its topic is saved but the detail isn't. The minimum score only removes clear mismatches, and the LLM makes the final decision.
+- **Limit: 5 chunks.** One question needed the fourth chunk, so 3 would be too few.
 
 **When to change it:** If questions about exact names or codes miss the right chunk, add keyword search first.
 

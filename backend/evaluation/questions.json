@@ -1,0 +1,146 @@
+[
+  {
+    "kind": "direct",
+    "question": "How long should the first rise of the sourdough take at 24 degrees?",
+    "evidence": [{ "document": "sourdough", "quote": "leave the dough for about five hours" }],
+    "expected": [["five hours", "5 hours"]]
+  },
+  {
+    "kind": "direct",
+    "question": "How quickly must the primary engineer acknowledge a page?",
+    "evidence": [{ "document": "on-call-handbook", "quote": "must acknowledge a page within 10 minutes" }],
+    "expected": [["10 minutes", "ten minutes"]]
+  },
+  {
+    "kind": "direct",
+    "question": "How long are raw events kept in the Lumen event store?",
+    "evidence": [{ "document": "event-store", "quote": "Raw events are kept for 90 days" }],
+    "expected": [["90 days"]]
+  },
+  {
+    "kind": "direct",
+    "question": "What caused the checkout outage in March?",
+    "evidence": [{ "document": "checkout-outage", "quote": "The cause was a retry loop in the payment service" }],
+    "expected": [["retry", "retries"], ["payment"]]
+  },
+  {
+    "kind": "direct",
+    "question": "What tyre pressure should I use in the rain?",
+    "evidence": [{ "document": "bike-care", "quote": "50 psi in the rain" }],
+    "expected": [["50"]]
+  },
+  {
+    "kind": "direct",
+    "question": "How many approvals does a change to the billing code need?",
+    "evidence": [{ "document": "engineering-guide", "quote": "Changes to the billing code need two approvals" }],
+    "expected": [["two", "2"], ["billing team"]]
+  },
+  {
+    "kind": "reworded",
+    "question": "My loaf came out flat and dense. What did I do wrong?",
+    "evidence": [{ "document": "sourdough", "quote": "A squat loaf with a tight, heavy crumb usually means" }],
+    "expected": [["first rise"], ["starter"]]
+  },
+  {
+    "kind": "reworded",
+    "question": "How much money do I get to buy a desk for working at home?",
+    "evidence": [{ "document": "staff-guide", "quote": "a €600 allowance for setting up your home office" }],
+    "expected": [["600"]]
+  },
+  {
+    "kind": "reworded",
+    "question": "Who gets called if neither engineer on duty picks up the phone?",
+    "evidence": [{ "document": "on-call-handbook", "quote": "After that it goes to Tomás" }],
+    "expected": [["Tomás", "Tomas"]]
+  },
+  {
+    "kind": "reworded",
+    "question": "My gears jump when I pedal hard. What needs replacing?",
+    "evidence": [{ "document": "bike-care", "quote": "A chain that skips over the teeth under load" }],
+    "expected": [["chain"], ["cassette"]]
+  },
+  {
+    "kind": "reworded",
+    "question": "Why did we stop using Cassandra?",
+    "evidence": [{ "document": "event-store", "quote": "couldn't justify a specialised system that a single person could operate" }],
+    "expected": [["one engineer", "single person", "one person", "single engineer"]]
+  },
+  {
+    "kind": "reworded",
+    "question": "I accidentally committed an API token. What do I do first?",
+    "evidence": [{ "document": "engineering-guide", "quote": "replace it with a new one first" }],
+    "expected": [["replace", "new one"]]
+  },
+  {
+    "kind": "two sources",
+    "question": "Which outage lasted longer, the checkout one or the search one?",
+    "evidence": [
+      { "document": "checkout-outage", "quote": "couldn't complete a purchase for 47 minutes" },
+      { "document": "search-outage", "quote": "returned no results for 2 hours and 10 minutes" }
+    ],
+    "expected": [["search"], ["47 minutes"], ["2 hours and 10 minutes", "130 minutes"]]
+  },
+  {
+    "kind": "two sources",
+    "question": "Will the company pay the full price of my hotel in Lisbon?",
+    "evidence": [
+      { "document": "staff-guide", "quote": "Hotels can cost up to €140 a night" },
+      { "document": "lisbon-trip", "quote": "four nights at €165 a night" }
+    ],
+    "expected": [["140"], ["165"]]
+  },
+  {
+    "kind": "two sources",
+    "question": "Who is the primary on-call engineer while I am in Lisbon?",
+    "evidence": [
+      { "document": "lisbon-trip", "quote": "from Monday 12 to Friday 16 October" },
+      { "document": "on-call-rota", "quote": "Week of 12 October: Priya primary" }
+    ],
+    "expected": [["Priya"]]
+  },
+  {
+    "kind": "two sources",
+    "question": "How did we find out about the checkout outage and the search outage?",
+    "evidence": [
+      { "document": "checkout-outage", "quote": "We learned about the outage from customers and not from our own monitoring" },
+      { "document": "search-outage", "quote": "a customer wrote to support that the shop seemed to be empty" }
+    ],
+    "expected": [["customer"], ["support"]]
+  },
+  {
+    "kind": "unanswerable",
+    "question": "How many unused holiday days can I carry over to next year?",
+    "evidence": [],
+    "expected": []
+  },
+  {
+    "kind": "unanswerable",
+    "question": "How many orders were lost during the search outage in July?",
+    "evidence": [],
+    "expected": []
+  },
+  {
+    "kind": "unanswerable",
+    "question": "How do I bleed hydraulic disc brakes?",
+    "evidence": [],
+    "expected": []
+  },
+  {
+    "kind": "unanswerable",
+    "question": "What is the capital of Portugal?",
+    "evidence": [],
+    "expected": []
+  },
+  {
+    "kind": "unanswerable",
+    "question": "Who won the football World Cup in 1998?",
+    "evidence": [],
+    "expected": []
+  },
+  {
+    "kind": "unanswerable",
+    "question": "How do I set up a VPN on my phone?",
+    "evidence": [],
+    "expected": []
+  }
+]

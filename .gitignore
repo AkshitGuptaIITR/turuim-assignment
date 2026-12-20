@@ -19,3 +19,6 @@ dist/
 .vscode/
 .idea/
 .DS_Store
+
+# Saved by the evaluation, to use fewer Gemini calls
+backend/evaluation/embeddings.npz

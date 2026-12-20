@@ -1,0 +1,63 @@
+How we build and ship software at Lumen
+
+This guide is for engineers in their first months. It describes how work moves from an idea to our customers, and the few rules we ask everyone to follow. Most of them exist because something once went wrong.
+
+Planning
+
+Work is planned in cycles of two weeks. On the first Monday, each team picks a small number of goals and writes them where everyone can see them. We don't estimate in hours or points. Instead, we ask whether something fits into one cycle, and split it if it doesn't. A goal that moves to a third cycle is either split again or dropped.
+
+About a fifth of each cycle is reserved for maintenance: updating libraries, removing old code and improving slow tests. Teams decide for themselves how to use it. It isn't a buffer for late projects, and team leads are asked to protect it.
+
+Before starting anything that will take more than a week, write a one-page plan. It should say what problem it solves, what else you considered, and how you will know that it worked. Share it with one person outside your team. The aim is to find a simpler solution early, not to ask for permission.
+
+Writing code
+
+Keep changes small. A change of fewer than 300 lines is usually reviewed on the same day, and larger ones wait much longer. If a feature needs more, hide it behind a switch and deliver it in steps. Half-finished work in the main branch is fine, as long as customers can't see it.
+
+Use the languages we already have: Python for services, and TypeScript for anything in a browser. A new language or database needs a written decision from the architecture group, which meets every second Thursday. We say no more often than yes, because each new tool has to be run for years by people who didn't choose it.
+
+Names matter more than comments. If you need a comment to explain what the code does, try to rename something first. Comments are for reasons: why this order, why this limit, why not the obvious way.
+
+Reviews
+
+Every change is reviewed by at least one other engineer. Changes to the billing code need two approvals, and one of them must come from the billing team. Reviewers should answer within one working day. If you can't, say so, and the author will ask someone else.
+
+Review the design first, then the behaviour, and the details last. Formatting is checked by a tool, so don't comment on it. Say clearly which of your comments have to be fixed and which are only ideas. If a discussion goes back and forth more than twice, talk to each other instead.
+
+Authors merge their own changes after approval. You know best when it's a good moment, and you should be around for an hour afterwards. Avoid merging after 16:00 on a Friday, unless it repairs something that is broken.
+
+Testing
+
+Most of our tests run without a network or a real database, and the whole set has to finish in under eight minutes. When it gets slower than that, the team that owns the slowest tests fixes them in the same cycle.
+
+Every bug fix comes with a test that fails without the fix. For new features, we care more about covering the important behaviour than about reaching a percentage. A small number of tests go through the whole product in a real browser: signing in, buying, and exporting a report. These run before every release, and nobody may skip them.
+
+A test that sometimes fails is treated as a bug. Whoever sees it first moves it out of the main set and opens a ticket. If nobody has repaired it after two weeks, it is deleted.
+
+Releasing
+
+We release between five and fifteen times on a normal day. A release starts by itself when a change is merged, and takes about 20 minutes. It goes first to our own workspace, then to 5% of customers for ten minutes, and then to everyone. If the number of errors rises during the 5% step, the release stops and is undone without anyone having to act.
+
+Changes to the database structure are released separately from the code that needs them. First add the new column, then release the code that writes to it, then fill in the old rows, and only then start reading from it. Removing a column follows the same steps in the opposite order. It feels slow, but it means that any single step can be undone.
+
+Feature switches are removed within a month of being turned on for everyone. Old switches make the code hard to follow, and in 2024 one of them was turned off by accident and hid the export button for a whole morning.
+
+Watching it run
+
+Each service has a dashboard with four charts: traffic, errors, response time, and how full its resources are. Look at it after each of your releases. If you add a new service, the dashboard comes before the first customer.
+
+Logs are kept for 30 days and can be searched by request number. Never log passwords, card numbers, access keys or the text of customer reports. A weekly job looks for these, but it doesn't find everything.
+
+Security
+
+Passwords and keys belong in the secret store, and never in the code or in a chat message. If a secret does end up in the code, replace it with a new one first and clean up the history second, because someone may already have copied it. Then tell the security channel. Nobody will be angry with you, but we will be if you keep quiet about it.
+
+Internal tools can only be reached through the VPN, which is installed on your laptop before your first day. Access is given per tool, and it ends automatically after 90 days unless you still need it. Lock your screen whenever you leave your desk, also in our own office.
+
+We don't copy customer data to laptops. If you need realistic data to find a bug, use the copy in the staging environment, where names and addresses have been replaced.
+
+Growing
+
+In your first week, you will release a small change to customers. In your first month, you will fix a bug in a part of the product that you haven't seen before, with help from the person who knows it best. After three months, you and your team lead look back together and agree on what comes next.
+
+Every engineer spends one day each quarter with the support team, answering real questions. Most of our best small improvements began there.

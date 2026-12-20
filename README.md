@@ -64,11 +64,11 @@ To run the tests, use `uv run pytest` in `backend/` and `npm test` in `frontend/
 **Phase 4**
 
 - A question can be declined at four points: nothing is saved, no chunk scores high enough, the model says the chunks don't answer it, or the answer has no valid citation. The log names which one it was.
-- Similarity scores aren't spread over 0 to 1. In a check with 12 notes, the right notes scored 0.72 to 0.80, but unrelated ones still scored about 0.52 to 0.64. The minimum score is 0.6 until the evaluation sets it.
+- Similarity scores aren't spread over 0 to 1. In a check with 12 notes, the right notes scored 0.72 to 0.80, but unrelated ones still scored about 0.52 to 0.64.
 - Because those ranges are close, the minimum score only removes clear mismatches. The model makes the final decision to decline.
 - Chunks go into the prompt as JSON, so text inside a note can't pretend to be the end of a chunk or a new instruction block.
 - When a question is declined, the user sees our own fixed message, never the model's text, because that text has no source.
-- The search reads every embedding from SQLite for each question. Phase 9 measures how long that takes with 10,000 chunks.
+- The search reads every embedding from SQLite for each question. See phase 9 for how long that takes.
 
 **Phase 5**
 
@@ -103,6 +103,17 @@ To run the tests, use `uv run pytest` in `backend/` and `npm test` in `frontend/
 - Checking in a real browser found two problems that the tests couldn't. Vite held back a new connection until its first data arrived, up to 15 seconds later, so the server now sends a comment at once. Vite also kept connections open after the backend had stopped, so its config now closes them.
 - The server waits at most 3 seconds for unfinished work when it stops. Without that limit it was still running after 12 seconds, because one item was being processed. Interrupted items are marked as failed on the next start.
 - Known limit: each tab keeps one connection open, and browsers allow about six per site over HTTP/1.1, so a seventh tab would hang. HTTP/2 removes this limit.
+
+**Phase 9**
+
+- `uv run python -m evaluation.run` in `backend/` runs the evaluation with the app's real chunking, search and answering code. The 15 documents are made up, so a correct answer can't come from the model's own knowledge.
+- Each question lists the exact sentences its answer needs. Search counts as correct only if a retrieved chunk contains them, which is a fair comparison between chunk sizes.
+- **Retrieval:** for all 16 answerable questions, everything needed was in the top 5 chunks, at 250, 500 and 1,000 tokens. We kept 500. The tables are in D4 and D5.
+- **Answers, in the last full run:** 16 of 16 answerable questions were correct and cited the right sources. 5 of 6 unanswerable questions were declined.
+- **The one that wasn't declined:** asked how many orders were lost in an outage, the app said that the saved content doesn't mention any, and added a cited fact from the report. That's true, but our rule says it should be declined. It happened in all three runs that reached this question.
+- **What the evaluation changed:** the model first answered "What is the capital of Portugal?" from its own knowledge, and cited a travel note that doesn't say it. The instructions now say that a chunk must state the answer. The minimum score also went from 0.60 to 0.58, to leave a margin.
+- **Search speed** with 10,000 chunks on the development laptop: about 80 ms to load the embeddings and 3 ms to search them.
+- **Limits:** 22 questions is a small set. The minimum score and the instructions were tuned on the same questions they're tested on, so new questions may do worse. Answers also vary a little between runs. In three of four runs, Gemini replaced the € sign with a space in one answer, while the source snippet showed it correctly.
 
 **For the production section**
 

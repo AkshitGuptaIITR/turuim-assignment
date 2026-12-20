@@ -85,9 +85,10 @@ The backend uses [uv](https://docs.astral.sh/uv/). Add packages with `uv add`, o
 | `backend/` | Install | `uv sync` |
 | `backend/` | Run on port 8000 | `uv run uvicorn app.main:create_app --factory --reload --timeout-graceful-shutdown 3` |
 | `backend/` | Test | `uv run pytest` |
+| `backend/` | Run the RAG evaluation | `uv run python -m evaluation.run` |
 | `frontend/` | Install | `npm install` |
 | `frontend/` | Run on port 5173 | `npm run dev` |
 | `frontend/` | Type check and build | `npm run build` |
 | `frontend/` | Test | `npm test` |
 
-Add the evaluation command here when it exists.
+The evaluation calls Gemini, and can wait a minute or two for the free tier's rate limit. It saves embeddings in a file that git ignores.

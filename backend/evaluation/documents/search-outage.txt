@@ -1,0 +1,17 @@
+Incident report: search outage on 19 July 2026
+
+On Sunday 19 July, product search returned no results for 2 hours and 10 minutes, from 06:30 to 08:40. Customers could still browse by category and complete purchases. Because it was early on a Sunday, traffic was about a fifth of its usual level.
+
+The cause was a full disk on the search server. A nightly job copies the search index before rebuilding it, and deletes the copy at the end. A change made on 2 July had moved the deletion into a separate step, which was skipped whenever the rebuild gave a warning. Copies had been piling up for 17 days, until there was no space left for the new index.
+
+When the rebuild failed, the job had already removed the old index. Search therefore had nothing to read, and answered every query with an empty list instead of an error. Our monitoring checks for errors, so it saw nothing wrong.
+
+Timeline: at 06:30 the rebuild failed. At 07:45 a customer wrote to support that the shop seemed to be empty. At 07:58 the support team paged the on-call engineer, Lena, who acknowledged after four minutes. At 08:10 she found the full disk and deleted the old copies. At 08:15 she started a new rebuild, which took 25 minutes, and search was back at 08:40.
+
+What went well: once the right person was looking, the cause was found in 12 minutes. The rebuild itself needed no manual steps. Category pages don't depend on the search server, so many customers never noticed.
+
+What went badly: it took 75 minutes before anyone knew. The disk had been over 90% full for four days, and the warning about that went to a mailbox that nobody reads. The rebuild also deletes the working index before the new one is ready, which turned a failed job into an outage.
+
+Actions: the rebuild now writes the new index next to the old one and switches over only when it's complete. The job deletes its copies even if a step gives a warning. Disk warnings go to the team's chat channel, not to the mailbox. A check runs a search for a common product every minute, and raises an alert if the result is empty.
+
+The last action, moving the index to a second server so that one full disk can't stop search, is planned for the autumn. It depends on the new server budget, which hasn't been approved yet.

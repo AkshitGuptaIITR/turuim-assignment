@@ -1,0 +1,55 @@
+Notes from the data conference
+
+Three days, 22 talks and too much coffee. I wrote down only what might be useful for us, and left out the talks that were mostly advertising. Names of companies are included where the speakers were happy to share them.
+
+Keeping less data
+
+The best talk of the first day came from Ilse Brandt, who works for a parcel company. They used to keep every scan of every parcel forever, which came to 9 terabytes. Then they asked each team which questions they had really answered with data older than a month, and the answer was almost none. Now they keep the raw scans for 30 days and hourly totals for five years.
+
+Her advice was to begin with the questions and not with the data. Make a list of the reports that people open, find out how far back they look, and delete what nobody reads. Only one person complained, and his report had been broken since the spring.
+
+She also warned about the opposite mistake. They once removed the raw data before checking the totals, and the totals turned out to be wrong for two weeks in February. Since then, the raw data is removed only after an automatic comparison.
+
+When one database is enough
+
+Two talks made the same point from different sides. Henrik Solberg runs a booking site with 60 million new rows a month on a single Postgres server. He showed that most slow queries were missing an index or were asking for far more rows than the page could show. After fixing the ten worst ones, they cancelled a project that would have split the data over eight servers.
+
+The second speaker, from a game studio, had done the split and regretted it. Every change to the data structure now takes a week, and reports that used to be one query need a separate program. She would only do it again above a billion rows a month.
+
+Somebody asked about column stores such as ClickHouse. Both speakers liked it for reports over many rows, and both had decided against it, because their teams had nobody to look after it. Henrik's rule is that every new system needs at least three people who can repair it at night.
+
+Data that can be trusted
+
+A panel on quality agreed on very little, except that checks belong where the data enters. Once wrong values have spread to reports, nobody knows which numbers to believe. The most useful checks were the simplest: is the table growing as fast as usual, are there empty values where there shouldn't be, and did yesterday arrive at all.
+
+One team publishes a short page for each important table. It names an owner, says how fresh the data is, and lists known problems. Questions to the data team fell by half in three months. The page is written by hand, and that was the point: if nobody wants to write it, the table probably isn't important.
+
+Clocks came up again and again. Phones with a wrong date send events from the year 2038. Some companies reject them, some correct them, and one had quietly counted them as today for years.
+
+Alerts that people read
+
+Noor Haddad gave a funny talk about the night she received 212 messages about the same full disk. Her team now allows only two kinds of message. Either somebody has to get up, or it can wait for the weekly list. There is nothing in between, because the things in between are never read.
+
+They review every alert in the first week of each quarter. If it led to no action in the last three months, it's removed. They went from 340 alerts to 45, and noticed real problems earlier than before.
+
+She showed a simple test for a good alert: the message must say what is broken for the customer, and the first thing to try. If the author can't write those two sentences, the alert isn't ready.
+
+Search and language models
+
+The last day was about assistants that answer questions from a company's own documents. The common experience was that the model is rarely the weak point. Most wrong answers came from finding the wrong piece of text, or from documents that were out of date.
+
+A bank compared short and long pieces of text. Short ones were found more precisely, but the answers sometimes missed the sentence that came just before. Long ones gave complete answers, but cost more and brought in text that had nothing to do with the question. They chose the middle, and measured again whenever the documents changed.
+
+Everyone recommended a fixed list of test questions, including some that can't be answered. One speaker admitted that their assistant had confidently explained a holiday rule that didn't exist, and that a list of 30 questions would have caught it in the first week.
+
+My own talk
+
+It went well, apart from the adapter, which I had left in the hotel. About 80 people came. The comparison between the old and the new system got the most questions, especially how we counted events in both places at once. Two people asked for our checklist, and I promised to publish it before the end of the year.
+
+People to write to
+
+Ilse Brandt, about the automatic comparison before deleting raw data. Henrik Solberg, who offered to look at our yearly export. Noor Haddad, for the slides with the two kinds of alert.
+
+Ideas to try at home
+
+Delete or merge the alerts that led to nothing this year. Write a page for our five most important tables, with an owner for each. Check whether anybody opens the charts that go back further than two years. Make a list of test questions before we build anything with a language model.
