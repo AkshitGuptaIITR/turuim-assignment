@@ -16,7 +16,8 @@ INTERNAL_ERROR_MESSAGE = "Something went wrong on our side. Please try again."
 class AppError(Exception):
     """A failure we expect. Its message is safe to show to the user."""
 
-    status: int
+    status: int = 500
+    """Only used if the error ends a request. In background work it's saved with the item instead."""
     code: str
 
     def __init__(self, message: str, details: dict | None = None, headers: dict[str, str] | None = None) -> None:
@@ -40,6 +41,35 @@ class DuplicateItem(AppError):
 
     def __init__(self, item_id: int) -> None:
         super().__init__("You've already saved this.", {"item_id": item_id})
+
+
+class BlockedUrl(AppError):
+    code = "blocked_url"
+
+    def __init__(self) -> None:
+        super().__init__("This address leads to a private or internal network, so it can't be saved.")
+
+
+class FetchTimeout(AppError):
+    code = "fetch_timeout"
+
+    def __init__(self) -> None:
+        super().__init__("The page took too long to respond.")
+
+
+class FetchFailed(AppError):
+    code = "fetch_failed"
+
+
+class UnsupportedContent(AppError):
+    code = "unsupported_content"
+
+    def __init__(self) -> None:
+        super().__init__("Only web pages and plain text can be saved.")
+
+
+class ContentTooLarge(AppError):
+    code = "content_too_large"
 
 
 class ProviderError(AppError):

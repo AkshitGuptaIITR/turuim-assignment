@@ -70,6 +70,14 @@ To run the backend tests, use `uv run pytest` in `backend/`.
 - When a question is declined, the user sees our own fixed message, never the model's text, because that text has no source.
 - The search reads every embedding from SQLite for each question. Phase 9 measures how long that takes with 10,000 chunks.
 
+**Phase 5**
+
+- A URL is fetched by the server, so without checks someone could use it to read pages on the private network (SSRF). Every address a site resolves to must be public, and this is checked again after each redirect.
+- We connect to the exact IP address that was checked. Looking the name up a second time could return a different, internal address (DNS rebinding). The site's certificate is still checked against its real name.
+- The 10-second limit covers the whole download, including redirects, so a site can't hold a connection open by sending a little at a time.
+- The size limit counts decompressed bytes while downloading, so a small compressed file can't grow into a huge page.
+- Proxy settings from the environment are ignored, because a proxy would look up the name itself and skip the check. The app therefore can't fetch pages on a network that only allows access through a proxy.
+
 **For the production section**
 
 - There is no login, because the app is local and single-user. Before putting it online: add login through an existing identity provider, give every item, chunk and message an owner and filter every query by it, including the vector search, and add rate limits per user.

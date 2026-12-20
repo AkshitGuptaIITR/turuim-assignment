@@ -205,11 +205,11 @@ Covers RAG-4 to RAG-9 and NFR-4.
 
 Covers ING-5 and ING-6. This is the main security risk, so it gets its own phase.
 
-- [ ] Clean up URLs and allow only `http` and `https`
-- [ ] Check that every address a site resolves to is public
-- [ ] Connect to the exact address that was checked, so it can't change between the check and the request
-- [ ] Follow redirects ourselves, up to 5, and check each one
-- [ ] Accept only HTML and plain text, and stop at the size and time limits while downloading
+- [x] Clean up URLs and allow only `http` and `https`
+- [x] Check that every address a site resolves to is public
+- [x] Connect to the exact address that was checked, so it can't change between the check and the request
+- [x] Follow redirects ourselves, up to 5, and check each one
+- [x] Accept only HTML and plain text, and stop at the size and time limits while downloading
 
 **Tests, with fake responses:** `localhost`, private, link-local and IPv6 addresses are blocked; so are redirects to them, and sites that resolve to them; timeouts, error statuses, wrong content types and oversized pages each give the right error code.
 

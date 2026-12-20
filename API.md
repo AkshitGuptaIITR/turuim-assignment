@@ -114,9 +114,9 @@ The `type` field decides which other field is required.
 
 **409 `duplicate_item`:** `details` identifies the existing item, for example `{ "item_id": 12 }`.
 
-**422 `invalid_input`:** No item is created.
+**422 `invalid_input`:** No item is created. A URL must start with `http://` or `https://`, and can't contain a username or password.
 
-**What counts as a duplicate:** notes with identical text, or URLs that match after lowercasing the scheme and host, and removing the default port and any `#fragment`.
+**What counts as a duplicate:** notes with identical text, or URLs that match after lowercasing the scheme and host, and removing the default port and any `#fragment`. An empty path is the same as `/`.
 
 ### `GET /items`
 

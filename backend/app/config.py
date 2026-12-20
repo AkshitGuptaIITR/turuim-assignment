@@ -14,6 +14,12 @@ MAX_NOTE_TITLE_LENGTH = 100
 PREVIEW_LENGTH = 200
 MAX_QUESTION_LENGTH = 1_000
 
+MAX_URL_LENGTH = 2_048
+MAX_PAGE_BYTES = 5_000_000
+MAX_REDIRECTS = 5
+PAGE_TIMEOUT_SECONDS = 10  # For the whole download, including redirects.
+PAGE_CONNECT_TIMEOUT_SECONDS = 3  # For each address, so there's time to try the next one.
+
 CHUNK_TOKENS = 500
 CHUNK_OVERLAP_TOKENS = 50
 # Kept low to stay within the free tier's per-minute limits.
