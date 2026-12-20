@@ -48,6 +48,8 @@ Every error has the same shape, including validation errors, which replace FastA
 | 503 | `provider_rate_limited` | Gemini's rate limit was still exceeded after retrying |
 | 504 | `provider_timeout` | Gemini took too long to respond |
 
+**When Gemini fails:** the message says what went wrong and what to do next (D18). For `provider_rate_limited`, `details` says how long to wait, for example `{ "retry_after_seconds": 20 }`, and the response has a matching `Retry-After` header. If the daily limit is used up or the wait is unknown, the value is `null` and there is no header.
+
 Rate limiting returns 503 rather than 429, because the limit is between our server and Gemini, not between the user and our server.
 
 ## The item object
@@ -204,3 +206,5 @@ Starting values, set in one configuration module.
 | Text extracted from a page | 200,000 characters |
 | Page fetch time | 10 seconds in total |
 | Redirects | 5 |
+| Total time for a question, including retries | 45 seconds |
+| Total AI time for saving an item, including retries | 3 minutes |

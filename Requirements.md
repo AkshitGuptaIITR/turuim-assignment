@@ -92,6 +92,8 @@ Asking a question with nothing saved, or one the content can't answer, is a norm
 | NFR-4 | Logs can be traced per request, with timings for the fetch, embedding, retrieval and LLM steps | Added |
 | NFR-5 | API keys come from environment variables and are never committed or logged | Added |
 | NFR-6 | Automated tests cover chunking, retrieval, URL safety and API validation | Added |
+| NFR-7 | Every AI call is logged with its purpose, model, duration, token use and outcome, and each question logs what was retrieved and why it was or wasn't answered | Added |
+| NFR-8 | Temporary AI failures are retried within a fixed time, then end in a clear message. Saved items and chat history stay available. | Added |
 
 ## 4. Standout feature: RAG evaluation
 

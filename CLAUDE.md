@@ -42,6 +42,12 @@ Don't add LangChain, a vector database, Redis, Celery, TanStack Query, a state l
 - Reload `GET /items` whenever the SSE connection opens or reconnects.
 - When two versions of an item disagree, keep the one with the later `updated_at`.
 
+**AI failures (D18)**
+- Retry only temporary failures, and stay within the time limits. Never retry an invalid key or a used-up daily limit.
+- Retries happen only in the Gemini module.
+- Log every Gemini call attempt, and one summary line per question and per saved item.
+- Saved items and chat history must keep working when Gemini is unavailable.
+
 ## Code conventions
 
 - Keep API routes, business logic, storage and external calls in separate modules. Routes only validate input, call a service and shape the response.
@@ -49,7 +55,7 @@ Don't add LangChain, a vector database, Redis, Celery, TanStack Query, a state l
 - Don't block the event loop with slow synchronous work in async code.
 - Put limits, model names and tuning values in one configuration module, not inline.
 - Use the single error format in `API.md` for every error.
-- Log as structured data with a request ID, plus the item ID for background work. Never log API keys or full saved content.
+- Log as structured data with a request ID, plus the item ID for background work. Never log API keys, full prompts or full saved content.
 - Prefer simple, readable code. Don't add abstractions for needs we don't have yet.
 
 ## Secrets

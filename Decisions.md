@@ -23,6 +23,7 @@ Records what we chose, why, and what we gave up. Requirement IDs such as ING-4 r
 | D15 | Viewing saved content | **Decided** | Open any item to read its full text |
 | D16 | Stored URL content | **Decided** | Original HTML and extracted text |
 | D17 | URL text extraction | **Decided** | trafilatura, with checks before and after |
+| D18 | AI failures and observability | **Decided** | Limited retries, clear errors, and a log line for every AI call |
 
 ## Decided
 
@@ -63,7 +64,7 @@ Records what we chose, why, and what we gave up. Requirement IDs such as ING-4 r
 **Tradeoffs**
 
 - **Privacy:** Google uses free-tier content to improve its products. This is acceptable for a demo, but the README must say so. Production would use the paid tier, which doesn't do this.
-- **Rate limits:** Google doesn't publish free-tier limits for these models. We retry briefly when rate limited, then return a clear error.
+- **Rate limits:** Google doesn't publish free-tier limits for these models. We retry within a fixed time when rate limited, then return a clear error (D18).
 
 **Implementation notes**
 
@@ -382,6 +383,86 @@ The original HTML stays on the server and is never returned by the API. For a no
 - Extraction removes clutter, not malicious instructions. The LLM prompt must still treat saved content only as data (RAG-9).
 
 **When to change it:** If many useful pages need JavaScript, load them in a headless browser before extraction.
+
+### D18. AI failures and observability
+
+**Choice:** Retry only failures that are likely to be temporary, within a fixed time. Then fail with a message that says what to do next. Log every Gemini call, including the ones that succeed.
+
+#### How the app behaves
+
+| What goes wrong | Retry? | What the user is told | Code |
+|---|---|---|---|
+| Per-minute rate limit | Yes, using Gemini's suggested wait if it gives one | The AI service is busy, and when to try again | `provider_rate_limited` |
+| Daily limit used up | No, waiting won't help | The daily AI limit is used up, and saved items can still be read | `provider_rate_limited` |
+| Timeout | Yes | The AI service took too long, try again | `provider_timeout` |
+| Gemini is down or overloaded | Yes | The AI service is unavailable, try again | `provider_error` |
+| Invalid key or unknown model | No | Which setting to check | `provider_error` |
+| Response is cut off or isn't valid JSON | Once | The AI service gave an unusable answer, try again | `provider_error` |
+| Gemini's safety filter blocks the request | No | The AI service wouldn't process this content | `provider_error` |
+
+**How long we retry.** These are starting values:
+
+| | Question | Saving an item |
+|---|---|---|
+| Retries after the first attempt | 2 | 4 |
+| Total time allowed | 45 seconds | 3 minutes |
+| Why | Someone is waiting | It runs in the background, so it can be more patient |
+
+Waits get longer after each attempt and include a small random delay, so that several items don't all retry together. If the suggested wait doesn't fit in the time left, we stop straight away.
+
+**What keeps working when Gemini doesn't:** the saved items, their full text and the chat history, because none of them need Gemini. The user's question stays in the input box, and failed items keep their reason and a retry button.
+
+#### What we log
+
+**One line for every Gemini call attempt:**
+
+```json
+{
+  "level": "warning",
+  "event": "ai_call",
+  "request_id": "b7f3c1d2",
+  "operation": "answer",
+  "model": "gemini-3.8-flash",
+  "attempt": 1,
+  "duration_ms": 840,
+  "outcome": "rate_limited",
+  "provider_status": 429,
+  "retry_in_ms": 2000,
+  "input_tokens": null,
+  "output_tokens": null,
+  "finish_reason": null
+}
+```
+
+`operation` is `embed_document`, `embed_question`, `rewrite` or `answer`. Background work also logs the `item_id`.
+
+**One summary line for every question.** Some AI failures raise no error, so this line records what is needed to spot them: the rewritten question, the IDs and scores of the retrieved chunks, whether it was answered, the reason if not, how many invalid citations were removed, and the time taken by each step.
+
+**One summary line for every saved item:** final status, failure code, number of chunks and the time taken by each step.
+
+| Level | Used for |
+|---|---|
+| `info` | Successful calls and summaries |
+| `warning` | Retried attempts and removed citations |
+| `error` | Final failures, including an invalid key or unknown model |
+
+Never logged: API keys, full prompts or full saved content. Chunk IDs are enough to look up the text.
+
+**Alternatives considered**
+
+- **Retry everything:** wastes the free-tier limit on failures that can't succeed, such as an invalid key.
+- **Switch to another model on failure:** keeps answers coming, but their quality would be untested by our evaluation. It can't work for embeddings, since vectors from different models can't be compared.
+- **An observability platform such as Langfuse or OpenTelemetry:** useful in production, but extra setup for a reviewer. Structured logs hold the same basic facts.
+
+**Tradeoffs**
+
+- A question can take up to 45 seconds before it fails.
+- If one batch of an item's chunks fails for good, the whole item fails, and a retry embeds all of it again. This keeps half-saved items out of search.
+- Finding patterns means searching the logs, because there is no dashboard or alerting.
+
+**When to change it:** In production, send the same data to a monitoring tool. Alert on failure rate, slow answers, token use and a rising share of unanswered questions.
+
+**To verify in phase 1:** how Gemini reports per-minute limits, daily limits and suggested waits, and that its Python library isn't also retrying on its own.
 
 ## Open
 

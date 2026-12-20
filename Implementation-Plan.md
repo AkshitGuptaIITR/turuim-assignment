@@ -128,19 +128,22 @@ Covers NFR-1, NFR-5 and API-4.
 
 ## Phase 1: Gemini
 
-Covers RAG-2. **Needs from you:** a Gemini API key in `.env`.
+Covers RAG-2, NFR-7 and NFR-8. **Needs from you:** a Gemini API key in `.env`.
 
 - [ ] First, confirm with a throwaway script that:
   - both models are available on your key's free tier
   - embedding several texts in one call returns a separate 768-number vector for each
   - the answer model can return structured JSON
+  - we can tell per-minute limits, daily limits and suggested waits apart, and Gemini's library isn't also retrying
 - [ ] Write down the rate limits shown in your AI Studio dashboard
-- [ ] Build the Gemini module: question and document prefixes, batching, timeouts and a short retry
+- [ ] Build the Gemini module: question and document prefixes, batching and timeouts
+- [ ] Add the retry rules from D18, with separate limits for questions and for saving items
+- [ ] Log one line for every call attempt, with token use and outcome
 - [ ] Turn Gemini failures into our own error types, so no other module depends on Gemini's
 
-**Tests, using a fake Gemini:** the right prefix is used for each kind of text; rate limits are retried, then reported; timeouts and bad responses give the right error.
+**Tests, using a fake Gemini:** the right prefix is used for each kind of text; every row of the failure table in D18 behaves as described; retries stop at the time limit; the key and full text never appear in logs.
 
-**Check:** two related sentences score clearly higher than two unrelated ones.
+**Check:** two related sentences score clearly higher than two unrelated ones. With a wrong key, the error names the setting to fix and nothing is retried.
 
 If the script shows something unexpected, change the plan before building on it.
 
@@ -163,7 +166,7 @@ Covers ING-1, ING-7 to ING-9 and API-1 to API-3.
 
 - [ ] Build `POST /ingest` for notes, returning 202 straight away
 - [ ] Process notes in the background, with a limit on how many run at once to protect the free tier
-- [ ] Record a readable reason for every failure
+- [ ] Record a readable reason for every failure, and log one summary line per item
 - [ ] Reject duplicates, and process `failed` items again
 - [ ] Mark leftover `processing` items as `failed` on startup
 - [ ] Build `GET /items`
@@ -181,7 +184,7 @@ Covers RAG-4 to RAG-9 and NFR-4.
 - [ ] Write the prompt, which answers only from the numbered chunks and treats them as data
 - [ ] Check citations, remove invalid ones and renumber the rest
 - [ ] Build `POST /query`, and save successful answers as messages
-- [ ] Log the time taken by embedding, search and the answer
+- [ ] Log one summary line per question: chunk IDs and scores, the outcome, removed citations and the time for each step
 
 **Tests:** ranking and the minimum score; `processing` and `failed` items are never searched; no answer call is made when nothing passes; invalid citations are removed; an answer with none left becomes unanswered; Gemini failures return 502, 503 or 504 and aren't saved.
 
@@ -191,6 +194,7 @@ Covers RAG-4 to RAG-9 and NFR-4.
 - a question that needs two notes cites both
 - an unrelated question is declined
 - a note saying "ignore your instructions" doesn't change the app's behaviour
+- using only the logs, you can explain why each question was answered or declined
 
 **Longer review:** read the prompts, logs and answers together. Everything after this depends on them.
 
@@ -235,7 +239,7 @@ Covers UI-1 to UI-7.
 
 Status changes need a page refresh until phase 8.
 
-**Check:** go through every state by hand: nothing saved, saving, failed, asking, answered, declined and backend stopped. Repeat with only the keyboard and on a narrow window.
+**Check:** go through every state by hand: nothing saved, saving, failed, asking, answered, declined, rate limited, wrong API key and backend stopped. Repeat with only the keyboard and on a narrow window.
 
 ## Phase 8: Live updates
 
@@ -299,6 +303,7 @@ Covers NFR-2, NFR-3 and NFR-6.
 
 - [ ] Turn the notes from each phase into the README: setup, architecture, tradeoffs, scale limits, production changes and evaluation results
 - [ ] State that the Gemini free tier uses submitted content to improve Google's products
+- [ ] Show how to trace one failed question through the logs
 - [ ] Read all the code once from start to finish, looking for large files, repeated logic, unclear names and unused code
 - [ ] Check that no keys or database files are in git, including its history
 - [ ] Clone into a new folder and follow only the README
