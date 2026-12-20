@@ -248,6 +248,8 @@ The rule covers both URLs and identical notes, so retrying works the same way fo
 - **Chat:** load the history and ask questions.
 - **Live updates:** hold the SSE connection and pass changes to the items hook.
 
+A small shared hook, `useSubmit`, runs one action at a time and tracks whether it's running or why it failed. The save form, the question box and the retry button all use it.
+
 API calls sit in a separate module, so components and hooks don't build requests themselves.
 
 **Alternatives considered**

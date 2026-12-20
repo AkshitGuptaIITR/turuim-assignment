@@ -95,7 +95,7 @@ backend/
 frontend/
   src/
     api/                    API calls and response types
-    hooks/                  useItems, useChat, useLiveUpdates
+    hooks/                  useItems, useChat, useLiveUpdates, useSubmit
     components/
     App.tsx
 .env.example
@@ -233,12 +233,12 @@ Covers ING-2, ING-4 and ING-10.
 
 Covers UI-1 to UI-7, and the retry button from UI-8.
 
-- [ ] Write the API module and response types
-- [ ] Build the note and URL form, with errors shown next to the input
-- [ ] Build the item list, with status, failure reason and a retry button
-- [ ] Build the question box, answer and source snippets
-- [ ] Add loading, error and empty states everywhere they apply
-- [ ] Keep the user's text in the form or question box when a request fails
+- [x] Write the API module and response types
+- [x] Build the note and URL form, with errors shown next to the input
+- [x] Build the item list, with status, failure reason and a retry button
+- [x] Build the question box, answer and source snippets
+- [x] Add loading, error and empty states everywhere they apply
+- [x] Keep the user's text in the form or question box when a request fails
 
 Status changes need a page refresh until phase 8.
 

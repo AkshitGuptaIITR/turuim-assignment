@@ -87,6 +87,14 @@ To run the backend tests, use `uv run pytest` in `backend/`.
 - Gemini's free per-minute limit slows down long pages. A page with 165,000 characters took 83 seconds to become ready, and most of that was waiting for the limit.
 - Known limits: pages that need JavaScript can't be read, and some clutter remains, such as a list of recent posts at the end of an article.
 
+**Phase 7**
+
+- The server checks all input, and the form shows its message next to the field. The rules exist in one place, so the two sides can't disagree.
+- If saving or asking fails, the user's text stays in the box. It's cleared only after it worked.
+- Saved text, page titles and answers are always shown as plain text, so HTML inside a note or a page can't run in the browser.
+- While a request runs, inputs are read-only instead of disabled, because disabling an input loses the keyboard focus.
+- There are no automated frontend tests. Every state was checked in a real browser with a script outside the project, using fake Gemini responses for the failures.
+
 **For the production section**
 
 - There is no login, because the app is local and single-user. Before putting it online: add login through an existing identity provider, give every item, chunk and message an owner and filter every query by it, including the vector search, and add rate limits per user.
