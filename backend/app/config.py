@@ -27,7 +27,7 @@ INGESTION_LIMITS = CallLimits(max_retries=4, attempt_seconds=30, total_seconds=1
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=PROJECT_ROOT / ".env", extra="ignore")
+    model_config = SettingsConfigDict(env_file=PROJECT_ROOT / ".env", extra="ignore", str_strip_whitespace=True)
 
     gemini_api_key: SecretStr = Field(min_length=1)
     embedding_model: str = Field("gemini-embedding-2", min_length=1)

@@ -128,6 +128,22 @@ def test_questions_and_documents_get_different_prefixes():
     ]
 
 
+def test_generate_sends_the_instructions_and_schema():
+    gemini, models = make([])
+    ask(gemini)
+    [call] = models.calls
+    assert call["contents"] == SECRET_TEXT
+    assert call["config"].system_instruction == "Answer from the chunks."
+    assert call["config"].response_mime_type == "application/json"
+    assert call["config"].response_schema is Answer
+
+
+def test_unknown_embedding_model_names_its_own_setting():
+    gemini, _ = make([api_error(404)])
+    with pytest.raises(ProviderError, match="EMBEDDING_MODEL"):
+        asyncio.run(gemini.embed_question("Where is it?", budget()))
+
+
 def test_documents_are_sent_in_batches_with_one_content_each():
     gemini, models = make([])
     texts = [f"text {number}" for number in range(EMBEDDING_BATCH_SIZE + 1)]
@@ -195,6 +211,34 @@ def test_suggested_wait_is_used_and_reported(waits: list[float]):
     assert raised.value.headers == {"Retry-After": "8"}
 
 
+def test_daily_limit_does_not_suggest_a_wait(waits: list[float]):
+    gemini, _ = make([rate_limit(PER_DAY, "20s")])
+    with pytest.raises(ProviderRateLimited) as raised:
+        ask(gemini)
+    assert raised.value.details == {"retry_after_seconds": None}
+    assert raised.value.headers is None
+
+
+@pytest.mark.parametrize(
+    "details",
+    [
+        None,
+        "text",
+        [None],
+        [{"violations": None}],
+        [{"violations": [None]}],
+        [{"violations": [{"quotaId": None}]}],
+        [{"retryDelay": None}],
+        [{"retryDelay": "soon"}],
+    ],
+)
+def test_malformed_error_details_still_count_as_a_rate_limit(waits: list[float], details):
+    error = ClientError(429, {"error": {"code": 429, "message": "busy", "status": "X", "details": details}})
+    gemini, _ = make([error] * 3)
+    with pytest.raises(ProviderRateLimited, match="in a minute"):
+        ask(gemini)
+
+
 def test_stops_at_once_if_the_wait_does_not_fit(waits: list[float]):
     gemini, models = make([rate_limit(PER_MINUTE, "50s")])
     with pytest.raises(ProviderRateLimited):
@@ -204,12 +248,13 @@ def test_stops_at_once_if_the_wait_does_not_fit(waits: list[float]):
 
 
 def test_total_time_is_shared_between_calls():
-    gemini, _ = make(["hang", "hang"])
+    gemini, models = make(["hang"])
     shared = budget(max_retries=0, attempt_seconds=15, total_seconds=0.05)
     with pytest.raises(ProviderTimeout):
         asyncio.run(gemini.embed_question("first call", shared))
     with pytest.raises(ProviderTimeout):
         ask(gemini, shared)
+    assert len(models.calls) == 1  # No time was left, so the second request was never sent.
 
 
 def test_every_attempt_is_logged_without_the_key_or_the_text(waits: list[float], log_stream: io.StringIO):

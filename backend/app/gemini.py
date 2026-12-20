@@ -25,6 +25,8 @@ Response = TypeVar("Response", types.EmbedContentResponse, types.GenerateContent
 Result = TypeVar("Result")
 Schema = TypeVar("Schema", bound=BaseModel)
 
+TIMEOUT_MESSAGE = "The AI service took too long to respond. Please try again."
+
 BLOCKED_FINISH_REASONS = {
     types.FinishReason.SAFETY,
     types.FinishReason.RECITATION,
@@ -141,6 +143,8 @@ class Gemini:
         """Sends one request, retrying temporary failures while the budget allows."""
         attempt = 0
         while True:
+            if budget.remaining() <= 0:
+                raise ProviderTimeout(TIMEOUT_MESSAGE)
             attempt += 1
             response = None
             started_at = time.perf_counter()
@@ -184,9 +188,7 @@ class Gemini:
 
     def _classify(self, error: Exception, model: str) -> Failure:
         """The failure table in D18."""
-        timed_out = Failure(
-            "timeout", ProviderTimeout("The AI service took too long to respond. Please try again."), math.inf
-        )
+        timed_out = Failure("timeout", ProviderTimeout(TIMEOUT_MESSAGE), math.inf)
         unavailable = Failure(
             "unavailable", ProviderError("The AI service is unavailable right now. Please try again."), math.inf
         )
@@ -202,7 +204,7 @@ class Gemini:
 
         details = _error_details(error)
         if error.code == 429:
-            if any("PerDay" in violation.get("quotaId", "") for violation in _quota_violations(details)):
+            if any("PerDay" in str(violation.get("quotaId")) for violation in _quota_violations(details)):
                 message = "The daily AI limit is used up. You can still read your saved items. Try again tomorrow."
                 return Failure("daily_limit", ProviderRateLimited(message, None))
             wait = _suggested_wait(details)
@@ -246,20 +248,25 @@ def _response_fields(response: Response | None, started_at: float) -> dict:
 
 def _error_details(error: APIError) -> list[dict]:
     try:
-        return error.details["error"]["details"]
+        return _only_dicts(error.details["error"]["details"])
     except (KeyError, TypeError):
         return []
 
 
 def _quota_violations(details: list[dict]) -> list[dict]:
-    return [violation for detail in details for violation in detail.get("violations", [])]
+    return [violation for detail in details for violation in _only_dicts(detail.get("violations"))]
+
+
+def _only_dicts(value: object) -> list[dict]:
+    """Error bodies come from outside, so a malformed one must not crash the error handling."""
+    return [entry for entry in value if isinstance(entry, dict)] if isinstance(value, list) else []
 
 
 def _suggested_wait(details: list[dict]) -> float | None:
     """Gemini sends this as text, such as "34.07s"."""
     for detail in details:
         try:
-            return float(detail["retryDelay"].removesuffix("s"))
+            return float(str(detail["retryDelay"]).removesuffix("s"))
         except (KeyError, ValueError):
             continue
     return None
