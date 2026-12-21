@@ -25,12 +25,18 @@ logger = logging.getLogger(__name__)
 
 class IngestionService:
     def __init__(
-        self, items: ItemStore, gemini: Gemini, page_fetcher: PageFetcher, broadcaster: EventBroadcaster
+        self,
+        items: ItemStore,
+        gemini: Gemini,
+        page_fetcher: PageFetcher,
+        broadcaster: EventBroadcaster,
+        trace_payloads: bool = False,
     ) -> None:
         self._items = items
         self._gemini = gemini
         self._page_fetcher = page_fetcher
         self._broadcaster = broadcaster
+        self._trace_payloads = trace_payloads
         self._slots = asyncio.Semaphore(MAX_CONCURRENT_INGESTIONS)
 
     def save_note(self, content: str) -> Item:
@@ -56,6 +62,19 @@ class IngestionService:
                 if item.type == "url":
                     item = await self._load_page(item, timings)
                 chunks = split_text(item.content, CHUNK_TOKENS, CHUNK_OVERLAP_TOKENS)
+                if self._trace_payloads:
+                    logger.info(
+                        "ingestion_chunks",
+                        extra={
+                            "item_type": item.type,
+                            "title": item.title,
+                            "chunk_count": len(chunks),
+                            "chunks": [
+                                {"position": position, "chars": len(chunk), "text": chunk}
+                                for position, chunk in enumerate(chunks)
+                            ],
+                        },
+                    )
                 with record_duration(timings, "embedding_ms"):
                     embeddings = await self._gemini.embed_documents(chunks, item.title, TimeBudget(INGESTION_LIMITS))
                 with record_duration(timings, "saving_ms"):
@@ -84,9 +103,30 @@ class IngestionService:
     async def _load_page(self, item: ItemDetail, timings: dict[str, int]) -> ItemDetail:
         with record_duration(timings, "fetching_ms"):
             fetched = await self._page_fetcher.fetch(item.url)
+        if self._trace_payloads:
+            logger.info(
+                "page_fetched",
+                extra={
+                    "url": item.url,
+                    "bytes": len(fetched.body),
+                    "is_html": fetched.is_html,
+                    "charset": fetched.charset,
+                },
+            )
         with record_duration(timings, "extracting_ms"):
             page = await asyncio.to_thread(extract_page, fetched)
         title = _shorten_title(page.title) if page.title else None
+        if self._trace_payloads:
+            logger.info(
+                "page_extracted",
+                extra={
+                    "url": item.url,
+                    "title": title,
+                    "original_chars": len(page.original),
+                    "extracted_chars": len(page.text),
+                    "extracted_text": page.text,
+                },
+            )
         return await asyncio.to_thread(self._items.save_page, item.id, title, page.text, page.original)
 
 

@@ -212,3 +212,29 @@ def test_final_failure_is_logged_as_an_error(log_stream: io.StringIO):
         ask(gemini)
     entry = json.loads(log_stream.getvalue())
     assert (entry["level"], entry["outcome"], entry["retry_in_ms"]) == ("error", "unknown_model", None)
+
+
+def test_trace_payloads_logs_prompts_and_responses_without_key(log_stream: io.StringIO):
+    models = FakeModels([])
+    gemini = Gemini(Settings(_env_file=None, gemini_api_key=KEY, log_trace_payloads=True), models.client)
+
+    asyncio.run(gemini.embed_question("Where is it?", budget()))
+    ask(gemini)
+
+    output = log_stream.getvalue()
+    assert KEY not in output
+    entries = [json.loads(line) for line in output.splitlines()]
+    by_event = [(entry["event"], entry.get("operation")) for entry in entries]
+    assert ("ai_prompt", "embed_question") in by_event
+    assert ("ai_response", "embed_question") in by_event
+    assert ("ai_prompt", "answer") in by_event
+    assert ("ai_response", "answer") in by_event
+
+    answer_prompt = next(e for e in entries if e["event"] == "ai_prompt" and e["operation"] == "answer")
+    assert answer_prompt["system_instruction"] == "Answer from the chunks."
+    assert answer_prompt["prompt"] == SECRET_TEXT
+    assert answer_prompt["schema"] == "Answer"
+
+    answer_response = next(e for e in entries if e["event"] == "ai_response" and e["operation"] == "answer")
+    assert answer_response["parsed"] == {"answer": "42"}
+    assert answer_response["finish_reason"] == "STOP"

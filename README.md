@@ -215,7 +215,7 @@ Logs are JSON lines on the backend's terminal. Every line has the `request_id`, 
 - **`question_processed`:** one line per question, with the question that was searched, the chunks found and their scores, the outcome, and how long each step took.
 - **`item_processed`:** one line per saved item.
 
-Keys, full prompts and full saved content are never logged.
+Keys, full prompts and full saved content are never logged by default. Set `LOG_TRACE_PAYLOADS=true` in `.env` when debugging locally to emit full prompt, chat history, retrieved chunk, ingestion, and response trace events (API keys are still never logged).
 
 **Tracing one failed question.** Here, the answer step hit Gemini's per-minute limit three times. This was simulated with the test fakes, but the log lines come from the real app code.
 

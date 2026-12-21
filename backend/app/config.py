@@ -57,6 +57,7 @@ class Settings(BaseSettings):
     embedding_model: str = Field("gemini-embedding-2", min_length=1)
     answer_model: str = Field("gemini-3.5-flash-lite", min_length=1)
     database_path: Path = PROJECT_ROOT / "knowledge_inbox.db"
+    log_trace_payloads: bool = False
 
 
 def load_settings() -> Settings:

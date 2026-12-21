@@ -27,10 +27,13 @@ NOT_COVERED = "Your saved content doesn't answer this question."
 
 
 class QuestionAnsweringService:
-    def __init__(self, items: ItemStore, messages: MessageStore, gemini: Gemini) -> None:
+    def __init__(
+        self, items: ItemStore, messages: MessageStore, gemini: Gemini, trace_payloads: bool = False
+    ) -> None:
         self._items = items
         self._messages = messages
         self._gemini = gemini
+        self._trace_payloads = trace_payloads
 
     async def answer(self, question: str) -> Message:
         """Saves and returns the result. If Gemini fails, raises its error and saves nothing."""
@@ -69,6 +72,30 @@ class QuestionAnsweringService:
         summary["closest_chunks"] = [{"id": match.chunk.id, "score": match.score} for match in closest]
 
         matches = [match for match in closest if match.score >= MIN_SCORE]
+        if self._trace_payloads:
+            logger.info(
+                "vector_retrieval",
+                extra={
+                    "search_question": question,
+                    "total_chunks_searched": len(chunk_ids),
+                    "min_score": MIN_SCORE,
+                    "max_retrieved": MAX_RETRIEVED_CHUNKS,
+                    "retrieved_chunks": [
+                        {
+                            "rank": rank,
+                            "chunk_id": match.chunk.id,
+                            "item_id": match.chunk.item_id,
+                            "item_type": match.chunk.item_type,
+                            "item_title": match.chunk.item_title,
+                            "item_url": match.chunk.item_url,
+                            "score": match.score,
+                            "passed_min_score": match.score >= MIN_SCORE,
+                            "text": match.chunk.text,
+                        }
+                        for rank, match in enumerate(closest, 1)
+                    ],
+                },
+            )
         summary["chunks_used"] = len(matches)
         if not matches:
             summary["outcome"] = "no_relevant_chunks"
@@ -82,6 +109,18 @@ class QuestionAnsweringService:
             return NOT_COVERED, []
 
         checked = check_citations(generated.answer, len(matches))
+        if self._trace_payloads:
+            logger.info(
+                "answer_checked",
+                extra={
+                    "raw_answered": generated.answered,
+                    "raw_answer": generated.answer,
+                    "checked_answer": checked.text,
+                    "cited_chunk_numbers": checked.cited,
+                    "removed_citations": checked.removed,
+                    "final_answered": bool(checked.cited),
+                },
+            )
         summary["removed_citations"] = checked.removed
         if not checked.cited:
             summary["outcome"] = "no_valid_citations"
@@ -94,6 +133,25 @@ class QuestionAnsweringService:
         """Makes a follow-up question stand alone. A failure raises a Gemini error, because searching with
         a question that refers to something unknown would retrieve the wrong content."""
         history = await asyncio.to_thread(self._messages.latest, REWRITE_HISTORY_PAIRS)
+        if self._trace_payloads:
+            logger.info(
+                "chat_memory",
+                extra={
+                    "original_question": question,
+                    "history_limit": REWRITE_HISTORY_PAIRS,
+                    "history_pairs": len(history),
+                    "chat_history": [
+                        {
+                            "id": message.id,
+                            "question": message.question,
+                            "answer": message.answer,
+                            "answered": message.answered,
+                            "created_at": message.created_at,
+                        }
+                        for message in history
+                    ],
+                },
+            )
         summary["history_pairs"] = len(history)
         if not history:
             return question

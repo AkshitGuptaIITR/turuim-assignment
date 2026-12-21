@@ -475,7 +475,7 @@ Waits get longer after each attempt and include a small random delay, so that se
 | `warning` | Retried attempts and removed citations |
 | `error` | Final failures, including an invalid key or unknown model |
 
-Never logged: API keys, full prompts or full saved content. Chunk IDs are enough to look up the text.
+Never logged by default: API keys, full prompts or full saved content. Chunk IDs are enough to look up the text. For local debugging, setting `LOG_TRACE_PAYLOADS=true` enables opt-in payload trace logs (`ai_prompt`, `ai_response`, `chat_memory`, `vector_retrieval`, `answer_checked`, `page_fetched`, `page_extracted`, `ingestion_chunks`) while still never logging API keys.
 
 **Alternatives considered**
 

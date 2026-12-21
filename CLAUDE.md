@@ -55,7 +55,7 @@ Don't add LangChain, a vector database, Redis, Celery, TanStack Query, a state l
 - Don't block the event loop with slow synchronous work in async code.
 - Put limits, model names and tuning values in one configuration module, not inline.
 - Use the single error format in `API.md` for every error.
-- Log as structured data with a request ID, plus the item ID for background work. Never log API keys, full prompts or full saved content.
+- Log as structured data with a request ID, plus the item ID for background work. Never log API keys, and keep full prompts and saved content out of default logs (only log them when `LOG_TRACE_PAYLOADS=true`).
 - Prefer simple, readable code. Don't add abstractions for needs we don't have yet.
 
 ## Secrets

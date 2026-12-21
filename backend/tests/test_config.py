@@ -38,3 +38,11 @@ def test_missing_key_stops_with_a_clear_message(monkeypatch: pytest.MonkeyPatch,
         monkeypatch.setenv("GEMINI_API_KEY", value)
     with pytest.raises(SystemExit, match="GEMINI_API_KEY"):
         load_settings()
+
+
+def test_trace_payloads_is_off_by_default_and_can_be_enabled(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "real-key")
+    assert load_settings().log_trace_payloads is False
+
+    monkeypatch.setenv("LOG_TRACE_PAYLOADS", "true")
+    assert load_settings().log_trace_payloads is True

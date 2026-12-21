@@ -76,6 +76,7 @@ class Gemini:
         self._client = client or genai.Client(api_key=settings.gemini_api_key.get_secret_value())
         self.embedding_model = settings.embedding_model
         self._answer_model = settings.answer_model
+        self._trace_payloads = settings.log_trace_payloads
 
     async def embed_question(self, question: str, budget: TimeBudget) -> list[float]:
         vectors = await self._embed("embed_question", [f"task: question answering | query: {question}"], budget)
@@ -97,13 +98,37 @@ class Gemini:
         )
 
         def read(response: types.GenerateContentResponse) -> Schema:
+            reason = _finish_reason(response)
+            if self._trace_payloads:
+                parsed = response.parsed.model_dump() if isinstance(response.parsed, BaseModel) else None
+                logger.info(
+                    "ai_response",
+                    extra={
+                        "operation": operation,
+                        "model": self._answer_model,
+                        "finish_reason": reason.value if reason else None,
+                        "parsed": parsed,
+                        "raw_text": response.text,
+                    },
+                )
             blocked = response.prompt_feedback and response.prompt_feedback.block_reason
-            if blocked or _finish_reason(response) in BLOCKED_FINISH_REASONS:
+            if blocked or reason in BLOCKED_FINISH_REASONS:
                 raise BlockedResponse
-            if _finish_reason(response) != types.FinishReason.STOP or not isinstance(response.parsed, schema):
+            if reason != types.FinishReason.STOP or not isinstance(response.parsed, schema):
                 raise UnusableResponse
             return response.parsed
 
+        if self._trace_payloads:
+            logger.info(
+                "ai_prompt",
+                extra={
+                    "operation": operation,
+                    "model": self._answer_model,
+                    "schema": schema.__name__,
+                    "system_instruction": instructions,
+                    "prompt": prompt,
+                },
+            )
         return await self._call(
             operation,
             self._answer_model,
@@ -119,10 +144,30 @@ class Gemini:
 
         def read(response: types.EmbedContentResponse) -> list[list[float]]:
             vectors = [embedding.values or [] for embedding in response.embeddings or []]
+            if self._trace_payloads:
+                logger.info(
+                    "ai_response",
+                    extra={
+                        "operation": operation,
+                        "model": self.embedding_model,
+                        "vectors_count": len(vectors),
+                        "dimensions": len(vectors[0]) if vectors else 0,
+                    },
+                )
             if len(vectors) != len(texts) or any(len(vector) != EMBEDDING_DIMENSIONS for vector in vectors):
                 raise UnusableResponse
             return vectors
 
+        if self._trace_payloads:
+            logger.info(
+                "ai_prompt",
+                extra={
+                    "operation": operation,
+                    "model": self.embedding_model,
+                    "dimensions": EMBEDDING_DIMENSIONS,
+                    "texts": texts,
+                },
+            )
         return await self._call(
             operation,
             self.embedding_model,
