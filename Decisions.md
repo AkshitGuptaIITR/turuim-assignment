@@ -99,7 +99,7 @@ Checked on 2026-12-20 against Google's [embeddings](https://aistudio.google.com/
 
 **When to change it:** When there are hundreds of thousands of chunks, or many people searching at once. The likely next step is pgvector if the app uses Postgres, or Qdrant for larger workloads. Search code stays in its own module to keep that change contained.
 
-**Measured on 2026-12-21** with 10,000 chunks, on the development laptop: loading the embeddings from SQLite took about 80 ms, and finding the closest chunks took about 3 ms (medians of 30 searches). Loading takes nearly all of the time, so keeping the embeddings in memory would be the first improvement, long before a vector database is needed.
+**Measured on 2026-12-21** with 10,000 chunks, on the development laptop: loading the embeddings from SQLite took 77 ms, and finding the closest chunks took 3 ms (medians of 30 searches). Loading takes nearly all of the time, so keeping the embeddings in memory would be the first improvement, long before a vector database is needed.
 
 ### D4. Chunking: recursive
 
@@ -264,13 +264,13 @@ The rule covers both URLs and identical notes, so retrying works the same way fo
 
 ### D10. Frontend state: plain React hooks
 
-**Choice:** Three custom hooks, each with one job:
+**Choice:** Three feature hooks, each with one job:
 
 - **Items:** load the list, add an item and retry a failed one.
 - **Chat:** load the history and ask questions.
 - **Live updates:** hold the SSE connection and pass changes to the items hook.
 
-A small shared hook, `useSubmit`, runs one action at a time and tracks whether it's running or why it failed. The save form, the question box and the retry button all use it.
+Two small shared hooks handle common mechanics: `useLoadedList` manages fetching and merging list updates for both items and chat, and `useSubmit` runs one action at a time and tracks whether it's running or why it failed (used by the save form, question box, retry button and clear-chat button).
 
 API calls sit in a separate module, so components and hooks don't build requests themselves.
 
@@ -471,9 +471,9 @@ Waits get longer after each attempt and include a small random delay, so that se
 
 | Level | Used for |
 |---|---|
-| `info` | Successful calls and summaries |
-| `warning` | Retried attempts and removed citations |
-| `error` | Final failures, including an invalid key or unknown model |
+| `info` | Successful calls, `item_processed` and `question_processed` summaries (including failed outcomes), and HTTP `request` logs |
+| `warning` | Retried `ai_call` attempts and `question_processed` summaries with removed citations |
+| `error` | Final `ai_call` failures (including an invalid key or unknown model) and `unexpected_error` crashes |
 
 Never logged by default: API keys, full prompts or full saved content. Chunk IDs are enough to look up the text. For local debugging, setting `LOG_TRACE_PAYLOADS=true` enables opt-in payload trace logs (`ai_prompt`, `ai_response`, `chat_memory`, `vector_retrieval`, `answer_checked`, `page_fetched`, `page_extracted`, `ingestion_chunks`) while still never logging API keys.
 

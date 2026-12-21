@@ -95,7 +95,7 @@ backend/
 frontend/
   src/
     api/                    API calls and response types
-    hooks/                  useItems, useChat, useLiveUpdates, useSubmit
+    hooks/                  useItems, useChat, useLiveUpdates, useLoadedList, useSubmit, mergeItems
     components/
     App.tsx
   tests/                    Merging item versions
@@ -139,7 +139,7 @@ Covers RAG-2, NFR-7 and NFR-8. **Needs from you:** a Gemini API key in `.env`, n
   - embedding several texts in one call returns a separate 768-number vector for each
   - the answer model can return structured JSON
   - we can tell per-minute limits, daily limits and suggested waits apart, and Gemini's library isn't also retrying
-- [ ] Write down the rate limits shown in your AI Studio dashboard
+- [x] Check the rate limits shown in your AI Studio dashboard (per-account rather than fixed, as noted in `Decisions.md` and `README.md`)
 - [x] Build the Gemini module: question and document prefixes, batching and timeouts
 - [x] Add the retry rules from D18, with separate limits for questions and for saving items
 - [x] Log one line for every call attempt, with token use and outcome

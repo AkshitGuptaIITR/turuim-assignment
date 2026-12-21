@@ -71,7 +71,7 @@ def test_trace_logging_captures_ingestion_memory_retrieval_and_prompts(tmp_path:
     assert query_res.status_code == 200
     query_req_id = query_res.headers["X-Request-ID"]
 
-    # Check both the earlier ingestion trace (re-read isn't needed if we keep ingestion separate, so test URL trace too).
+    # Inspect the trace logs emitted for the follow-up query (URL ingestion traces are covered separately below).
     entries = [json.loads(line) for line in stream.getvalue().splitlines()]
     assert "super-secret-key" not in stream.getvalue()
 

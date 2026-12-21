@@ -209,7 +209,7 @@ No score separates the two groups. The weakest chunk that an answer needed score
 
 ## Logs
 
-Logs are JSON lines on the backend's terminal. Every line has the `request_id`, which is also in the `X-Request-ID` header and in every error body. Background work also carries the `item_id`. There are three kinds of line:
+Logs are JSON lines on the backend's terminal. Every line has the `request_id`, which is also in the `X-Request-ID` header and in every error body. Background work also carries the `item_id`. Along with a `request` line for each HTTP request (and `unexpected_error` on 500 crashes), there are three core application events:
 
 - **`ai_call`:** one line for every Gemini attempt, with its purpose, model, duration, tokens and outcome.
 - **`question_processed`:** one line per question, with the question that was searched, the chunks found and their scores, the outcome, and how long each step took.
@@ -235,7 +235,7 @@ Keys, full prompts and full saved content are never logged by default. Set `LOG_
 
 ## Tests
 
-- **Backend:** 284 tests, covering:
+- **Backend:** 288 tests, covering:
   - chunking and text extraction
   - URL cleaning and the SSRF checks, including redirects, IPv6 and DNS rebinding
   - page size and time limits
@@ -244,7 +244,7 @@ Keys, full prompts and full saved content are never logged by default. Set `LOG_
   - retrieval and the minimum score
   - citation checks
   - follow-up rewriting
-  - Gemini's failure table and its logging
+  - Gemini's failure table, standard logging and opt-in payload traces
   - live updates
 - **Frontend:** 4 tests, for the function that decides which version of an item wins.
 - **Fakes, no network.** The tests never call Gemini or the internet: fakes return Google's real response and error types. The evaluation is the only check that calls Gemini.
