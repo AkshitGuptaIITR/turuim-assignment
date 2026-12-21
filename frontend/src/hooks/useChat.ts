@@ -2,8 +2,12 @@ import { askQuestion, clearMessages, listMessages } from '../api/client'
 import type { Message } from '../api/types'
 import { useLoadedList } from './useLoadedList'
 
-export function useChat() {
-  const { list: messages, setList, loaded, loadError, load, add } = useLoadedList(listMessages, addMessages)
+export function useChat(loadOnMount = true) {
+  const { list: messages, setList, loaded, loadError, load, add } = useLoadedList(
+    listMessages,
+    addMessages,
+    loadOnMount,
+  )
 
   /** Throws if the question fails, so that the question box can show why. */
   async function ask(question: string) {

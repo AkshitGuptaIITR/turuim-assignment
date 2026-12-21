@@ -11,8 +11,10 @@ import { useItems } from './hooks/useItems'
 import { useLiveUpdates } from './hooks/useLiveUpdates'
 
 export default function App() {
-  const { items, loadError, load, update, save, retry } = useItems()
-  const chat = useChat()
+  // Initial loading is driven by useLiveUpdates (when /events opens, or fails to) to avoid
+  // duplicate requests alongside SSE onopen and React StrictMode remounts.
+  const { items, loadError, load, update, save, retry } = useItems(false)
+  const chat = useChat(false)
   const loadChat = chat.load
   const reload = useCallback(() => {
     void load()

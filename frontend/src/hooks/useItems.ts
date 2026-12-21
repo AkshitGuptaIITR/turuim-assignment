@@ -4,8 +4,8 @@ import type { Item, NewItem } from '../api/types'
 import { mergeItems } from './mergeItems'
 import { useLoadedList } from './useLoadedList'
 
-export function useItems() {
-  const { list: items, loaded, loadError, load, add } = useLoadedList(listItems, mergeItems)
+export function useItems(loadOnMount = true) {
+  const { list: items, loaded, loadError, load, add } = useLoadedList(listItems, mergeItems, loadOnMount)
   const update = useCallback((item: Item) => add([item]), [add])
 
   /** Throws if the item can't be saved, so that the form can show why. */
