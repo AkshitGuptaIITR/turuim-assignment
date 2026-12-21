@@ -15,16 +15,17 @@ The requirements, decisions and API are in [Requirements.md](Requirements.md), [
 You need [uv](https://docs.astral.sh/uv/getting-started/installation/), Node 22.12 or later, and a free [Gemini API key](https://aistudio.google.com/apikey).
 
 1. Copy `.env.example` to `.env` and set `GEMINI_API_KEY`.
-2. Start the backend on port 8000:
+2. Install the backend dependencies and start the server on port 8000:
 
    ```shell
    cd backend
+   uv sync
    uv run uvicorn app.main:create_app --factory --timeout-graceful-shutdown 3
    ```
 
-   The first run installs Python and the packages if they're missing.
+   `uv sync` creates `backend/.venv`, installs Python if missing (matching `backend/.python-version`), and installs the locked packages from `backend/uv.lock` (including `pytest`).
 
-3. In a second terminal, start the frontend, then open <http://localhost:5173>:
+3. In a second terminal, install the frontend dependencies and start the dev server, then open <http://localhost:5173>:
 
    ```shell
    cd frontend
